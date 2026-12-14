@@ -4,7 +4,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { loadCatalog } from "./catalog.js";
 import { renderTestReport, runTests } from "./check.js";
-import { renderDashboard } from "./dashboard.js";
 import { renderDashboardHtml } from "./dashboard-html.js";
 import { loadDashboardSchema, saveStructuredDatabase } from "./db-config.js";
 import { askActiveStructured, runActiveStructured } from "./sql-search.js";
@@ -47,14 +46,13 @@ async function runPlan(cwd: string): Promise<void> {
   }
   p.intro("ToolFuse · plan");
   p.note(text, workspace.name);
-  p.outro("Next: tfai dashboard for a status board, or tfai test to check keys.");
+  p.outro("Next: tfai dashboard to open workspaces, or tfai test to check keys.");
 }
 
 async function runDashboard(cwd: string): Promise<void> {
   const workspace = await loadWorkspace(cwd);
   if (!workspace) throw new UserError("No plan yet. Run tfai to create one.");
   const catalog = loadCatalog();
-  const text = renderDashboard(workspace, catalog);
   const vectorStore = await getActiveVectorStorePublicInfo(cwd);
   const registeredStores = await listRegisteredVectorStores(cwd);
   const dashboardOptions = {
@@ -64,15 +62,15 @@ async function runDashboard(cwd: string): Promise<void> {
   let html = renderDashboardHtml(workspace, catalog, dashboardOptions);
   const file = await saveDashboardHtml(cwd, html);
   const tty = Boolean(process.stdout.isTTY);
+  const summary = `${workspace.name} · ETL, database, query, and Ask documents (RAG).\nWrote ${file}`;
 
   if (!tty) {
-    console.log(text);
-    console.log(`Wrote ${file}`);
+    console.log(summary);
     return;
   }
 
   p.intro("ToolFuse · dashboard");
-  p.note(text, "Status board");
+  p.note(summary, "Local workspaces");
   const { url, close } = await serveAndOpenHtml(() => html, {
     openBrowser: true,
     gmail: new GmailConnector(cwd, async (updated) => {

@@ -1,7 +1,5 @@
 import { businessLabel } from "./recommendations.js";
-import type { BundleView } from "./dashboard.js";
 import type { Catalog, Workspace } from "./types.js";
-import { assessDashboard } from "./dashboard.js";
 import {
   activeStructuredConnector,
   DATABASE_FORM_PROVIDERS,
@@ -30,30 +28,6 @@ function elasticsearchHostPort(endpoint: string): { host: string; port: string }
   } catch {
     return { host: "", port: "" };
   }
-}
-
-function statusClass(view: BundleView): string {
-  if (view.ready) return "ready";
-  if (view.staged) return "waiting";
-  return "idle";
-}
-
-function statusLabel(view: BundleView): string {
-  if (view.ready) return "Ready";
-  if (view.staged) return "Waiting";
-  return "Not on plan";
-}
-
-function needClass(status: "met" | "missing" | "waiting"): string {
-  if (status === "met") return "met";
-  if (status === "waiting") return "waiting";
-  return "missing";
-}
-
-function needMark(status: "met" | "missing" | "waiting"): string {
-  if (status === "met") return "OK";
-  if (status === "waiting") return "…";
-  return "!";
 }
 
 export type DashboardHtmlOptions = {
@@ -117,12 +91,9 @@ function renderDatabaseFieldGroups(connector: ReturnType<typeof activeStructured
 
 export function renderDashboardHtml(
   workspace: Workspace,
-  catalog: Catalog,
+  _catalog: Catalog,
   options: DashboardHtmlOptions = {},
 ): string {
-  const views = assessDashboard(workspace, catalog);
-  const ready = views.filter((view) => view.ready).length;
-  const staged = views.filter((view) => view.staged).length;
   const generatedAt = new Date().toISOString();
   const when = new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
@@ -161,50 +132,6 @@ export function renderDashboardHtml(
     })
     .join("");
 
-  const entries = views
-    .map((view) => {
-      const services = view.services
-        .map(
-          (service) =>
-            `<tr><td>${escapeHtml(service.label)}</td><td class="tag${service.staged ? " on" : " off"}">${service.staged ? "On plan" : "Not staged"}</td></tr>`,
-        )
-        .join("");
-      const needs =
-        view.staged && view.needs.length > 0
-          ? view.needs
-              .map(
-                (need) =>
-                  `<li class="${needClass(need.status)}"><span class="mark">${needMark(need.status)}</span><span class="need-body"><b>${escapeHtml(need.label)}</b><span class="detail">${escapeHtml(need.detail)}</span></span></li>`,
-              )
-              .join("")
-          : view.staged
-            ? `<li class="met"><span class="mark">OK</span><span class="need-body">Nothing else is needed here.</span></li>`
-            : `<li class="idle"><span class="mark">—</span><span class="need-body">Not on this business’s plan yet. Add it in setup if you want it tracked here.</span></li>`;
-
-      return `<article class="entry ${statusClass(view)}"${view.id === "rag" ? ' data-bundle="rag"' : ""}>
-  <header class="entry-head">
-    <div>
-      <p class="service-id">${escapeHtml(view.useCase)}</p>
-      <h2>${escapeHtml(view.label)}</h2>
-    </div>
-    <p class="gloss"><span class="pill">${escapeHtml(statusLabel(view))}</span></p>
-  </header>
-  <p class="hint">${escapeHtml(view.hint)}</p>
-  <p class="finding">${escapeHtml(view.headline)}</p>
-  <div class="apparatus">
-    <section class="panel">
-      <h3>Services</h3>
-      <table class="svc"><tbody>${services}</tbody></table>
-    </section>
-    <section class="panel">
-      <h3>Needs</h3>
-      <ul class="needs">${needs}</ul>
-    </section>
-  </div>
-</article>`;
-    })
-    .join("\n");
-
   const querySectionHead = `<header class="section-head query-section-head" data-row="rag-title">
   <div>
     <p class="eyebrow">Query workspace</p>
@@ -212,15 +139,6 @@ export function renderDashboardHtml(
     <p class="section-deck">Ask the unstructured index, or ask the structured database configured in the workspace above.</p>
   </div>
   <p class="gloss"><span class="pill">Local</span></p>
-</header>`;
-
-  const monitoringSectionHead = `<header class="section-head" data-row="monitoring-title">
-  <div>
-    <p class="eyebrow">Monitoring</p>
-    <h2>Account, readiness, and AI jobs</h2>
-    <p class="section-deck">Summary metrics and staged services for this business. Account and region stay in the top bar above.</p>
-  </div>
-  <p class="gloss"><span class="pill">Console</span></p>
 </header>`;
 
   const esEndpoint =
@@ -574,9 +492,6 @@ export function renderDashboardHtml(
     .dash-section {
       margin: 0;
     }
-    .monitoring-section {
-      margin-bottom: 0;
-    }
     .section-head {
       display: flex;
       justify-content: space-between;
@@ -611,50 +526,6 @@ export function renderDashboardHtml(
       border-top: 1px solid var(--border);
       box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
     }
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.85rem;
-      margin: 0 0 1.25rem;
-    }
-    .metric {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0.95rem 1rem 1.05rem;
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
-    }
-    .metric .label {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      font-weight: 600;
-    }
-    .metric .value {
-      margin: 0.35rem 0 0;
-      font-size: 1.85rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-    .metric.ready .value { color: #3fad27; }
-    .metric.staged .value { color: var(--orange); }
-    .ledger {
-      display: grid;
-      gap: 1rem;
-    }
-    .entry {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 1rem 1.1rem 1.15rem;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    }
-    .entry.ready { border-top: 3px solid var(--ready); }
-    .entry.waiting { border-top: 3px solid var(--waiting); }
-    .entry.idle { border-top: 3px solid var(--idle); }
     .entry-head {
       display: flex;
       justify-content: space-between;
@@ -686,43 +557,10 @@ export function renderDashboardHtml(
       color: var(--muted);
       border: 1px solid var(--border);
     }
-    .entry.ready .pill {
-      background: rgba(29, 129, 2, 0.18);
-      color: #7ddea0;
-      border-color: rgba(29, 129, 2, 0.45);
-    }
-    .entry.waiting .pill {
-      background: rgba(255, 153, 0, 0.14);
-      color: #ffb84d;
-      border-color: rgba(255, 153, 0, 0.4);
-    }
     .hint {
       margin: 0.55rem 0 0;
       color: var(--muted);
       font-size: 0.9rem;
-    }
-    .finding {
-      margin: 0.7rem 0 0;
-      padding: 0.65rem 0.75rem;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-soft);
-      border-left: 3px solid var(--orange);
-      border-radius: 2px;
-      color: var(--text);
-      font-size: 0.92rem;
-    }
-    .apparatus {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.85rem;
-      margin-top: 0.95rem;
-    }
-    .panel {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-soft);
-      border-radius: 4px;
-      padding: 0.7rem 0.8rem 0.85rem;
-      min-width: 0;
     }
     .panel h3 {
       margin: 0 0 0.55rem;
@@ -734,48 +572,6 @@ export function renderDashboardHtml(
       letter-spacing: 0.05em;
       text-transform: uppercase;
     }
-    .svc { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    .svc td {
-      padding: 0.4rem 0;
-      border-bottom: 1px solid var(--border-soft);
-      vertical-align: baseline;
-    }
-    .svc tr:last-child td { border-bottom: 0; }
-    .svc td.tag {
-      text-align: right;
-      white-space: nowrap;
-      padding-left: 0.75rem;
-      color: var(--muted);
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-    .svc td.tag.on { color: #7ddea0; }
-    .svc td.tag.off { color: var(--idle); font-weight: 500; }
-    .needs { list-style: none; margin: 0; padding: 0; }
-    .needs li {
-      display: grid;
-      grid-template-columns: 1.6rem minmax(0, 1fr);
-      gap: 0.4rem;
-      align-items: start;
-      padding: 0.4rem 0;
-      border-bottom: 1px solid var(--border-soft);
-      font-size: 0.88rem;
-    }
-    .needs li:last-child { border-bottom: 0; }
-    .mark {
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-align: center;
-      color: var(--muted);
-      margin-top: 0.15rem;
-    }
-    .needs li.met .mark { color: #7ddea0; }
-    .needs li.waiting .mark { color: #ffb84d; }
-    .needs li.missing .mark { color: #ff8a7a; }
-    .need-body { overflow-wrap: break-word; min-width: 0; }
-    .need-body b { display: block; font-weight: 600; }
-    .need-body .detail { display: block; color: var(--muted); font-size: 0.84rem; }
     .colophon {
       display: flex;
       flex-wrap: wrap;
@@ -1504,10 +1300,6 @@ export function renderDashboardHtml(
       color: var(--muted);
       font-size: 0.78rem;
     }
-    @media (max-width: 800px) {
-      .metrics { grid-template-columns: 1fr; }
-      .apparatus { grid-template-columns: 1fr; }
-    }
     @media (max-width: 560px) {
       .console { padding: 0 0.9rem 2.5rem; }
       .topbar { margin: 0 -0.9rem 1.15rem; padding: 0.7rem 0.9rem; }
@@ -1522,35 +1314,14 @@ export function renderDashboardHtml(
       <p class="account-meta">
         <span>Account <code>${escapeHtml(accountId)}</code></span>
         <span>Region <code>${escapeHtml(region)}</code></span>
-        <span>Console · AI jobs</span>
+        <span>Console · data workspaces</span>
       </p>
     </div>
     <header class="page-header">
-      <p class="eyebrow">Service dashboard</p>
+      <p class="eyebrow">Data dashboard</p>
       <h1>${escapeHtml(workspace.name)}</h1>
       <p class="deck">${escapeHtml(businessLabel(workspace.businessType))}. Check your connections and ask questions about your records and tables. This dashboard runs locally.</p>
     </header>
-    <section class="dash-section monitoring-section" data-section="monitoring" aria-label="Monitoring">
-      ${monitoringSectionHead}
-      <section class="metrics" aria-label="Summary metrics">
-        <article class="metric ready">
-          <p class="label">Ready</p>
-          <p class="value">${ready}</p>
-        </article>
-        <article class="metric staged">
-          <p class="label">On the plan</p>
-          <p class="value">${staged}</p>
-        </article>
-        <article class="metric">
-          <p class="label">In catalog</p>
-          <p class="value">${views.length}</p>
-        </article>
-      </section>
-      <section class="ledger" aria-label="AI jobs">
-        ${entries}
-      </section>
-    </section>
-    <hr class="section-break" data-section-break="monitoring-etl" aria-hidden="true" />
     <section class="dash-section etl-section" data-section="etl" aria-label="ETL loading workspace">
       ${etlSectionHead}
       <div class="etl-workspace-shell" data-row="etl-workspace">

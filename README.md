@@ -115,7 +115,7 @@ Reports page through matching Gmail conversations, so large inboxes can take tim
 | `.tfai/test-report.json` | Last `tfai test` results. No secret values. |
 | `.tfai/rag/` | Local RAG index (chunk text + embeddings). Built by `tfai rag ingest`. |
 | `.tfai/vector-store.json` | Active / registered vector store connection (mode `0600`). |
-| `catalog/` | The software menu, bundles, and the phrases we look for in provider docs. |
+| `catalog/` | The software menu, services, and the phrases we look for in provider docs. |
 | `samples/rag/` | Sample policy documents for the Ask documents demo. |
 
 The wizard adds `.tfai/` to `.gitignore` when git would otherwise see the workspace file.

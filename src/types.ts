@@ -34,19 +34,10 @@ export type Service = {
   needs: ServiceNeed[];
 };
 
-export type Bundle = {
-  id: string;
-  label: string;
-  useCase: string;
-  hint: string;
-  serviceIds: string[];
-};
-
 export type Catalog = {
   version: number;
   providers: Provider[];
   services: Service[];
-  bundles: Bundle[];
 };
 
 export type BusinessType =

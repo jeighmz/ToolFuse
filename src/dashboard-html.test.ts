@@ -42,15 +42,6 @@ const catalog: Catalog = {
       needs: [{ label: "a database or a doc source", anyOf: ["postgres", "sqlite"] }],
     },
   ],
-  bundles: [
-    {
-      id: "rag",
-      label: "Answer from your records",
-      useCase: "RAG",
-      hint: "questions from your data",
-      serviceIds: ["rag"],
-    },
-  ],
 };
 
 const workspace: Workspace = {
@@ -72,18 +63,18 @@ const workspace: Workspace = {
   services: ["rag"],
 };
 
-test("dashboard HTML shows bundles without secrets", () => {
+test("dashboard HTML shows workspaces without secrets", () => {
   const html = renderDashboardHtml(workspace, catalog);
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /<title>Northside Dental · ToolFuse<\/title>/);
   assert.match(html, /class="brand">.*ToolFuse<\/p>/);
-  assert.match(html, /RAG/);
-  assert.match(html, /class="pill">Ready<\/span>/);
-  assert.match(html, /class="entry ready"/);
-  assert.match(html, /Service dashboard/);
+  assert.match(html, /Ask documents/);
+  assert.match(html, /data-showcase="rag"/);
+  assert.match(html, /Data dashboard/);
   assert.match(html, /Account/);
   assert.match(html, /--orange:\s*#ff9900/);
-  assert.match(html, /class="metrics"/);
+  assert.doesNotMatch(html, /data-section="monitoring"/);
+  assert.doesNotMatch(html, /class="metrics"/);
   assert.equal(html.includes(secret), false);
   assert.equal(html.includes("postgres://"), false);
   assert.equal(html.includes("research register"), false);
@@ -292,7 +283,6 @@ test("dashboard query workspace store selector lists registered stores and stays
 
 test("dashboard ETL loading workspace sits above the query workspace with ingest and connect controls", () => {
   const html = renderDashboardHtml(workspace, catalog);
-  const monitoringAt = html.indexOf('data-section="monitoring"');
   const etlAt = html.indexOf('data-section="etl"');
   const databaseAt = html.indexOf('data-section="database"');
   const queryAt = html.indexOf('data-section="query"');
@@ -300,7 +290,8 @@ test("dashboard ETL loading workspace sits above the query workspace with ingest
   const databaseBreakAt = html.indexOf('data-section-break="database-query"');
   const footerAt = html.indexOf('<footer class="colophon">');
 
-  assert.ok(etlAt > monitoringAt, "ETL section follows monitoring");
+  assert.ok(etlAt > 0, "ETL section is present");
+  assert.doesNotMatch(html, /data-section="monitoring"/);
   assert.ok(etlBreakAt > etlAt, "break follows ETL");
   assert.ok(databaseAt > etlBreakAt, "database workspace follows ETL");
   assert.ok(databaseBreakAt > databaseAt, "query break follows database");
@@ -443,13 +434,8 @@ test("dashboard stacks RAG, text-to-SQL, and raw SQL vertically in the query wor
   assert.match(html, /class="query-workspace-shell"/);
 });
 
-test("dashboard separates monitoring from the query workspace", () => {
+test("dashboard has no monitoring section and keeps ETL through query workspaces", () => {
   const html = renderDashboardHtml(workspace, catalog);
-  const monitoringAt = html.indexOf('data-section="monitoring"');
-  const monitoringTitleAt = html.indexOf('data-row="monitoring-title"');
-  const metricsAt = html.indexOf('class="metrics"');
-  const ledgerAt = html.indexOf('class="ledger"');
-  const breakAt = html.indexOf('data-section-break="monitoring-etl"');
   const etlAt = html.indexOf('data-section="etl"');
   const databaseAt = html.indexOf('data-section="database"');
   const queryBreakAt = html.indexOf('data-section-break="database-query"');
@@ -458,15 +444,15 @@ test("dashboard separates monitoring from the query workspace", () => {
   const benchAt = html.indexOf('data-row="query-inputs"');
   const footerAt = html.indexOf('<footer class="colophon">');
 
-  assert.ok(monitoringAt > 0, "expected monitoring section");
-  assert.ok(monitoringTitleAt > monitoringAt, "monitoring header belongs inside monitoring section");
-  assert.ok(metricsAt > monitoringTitleAt, "metrics follow the monitoring header");
-  assert.ok(ledgerAt > metricsAt, "service ledger follows metrics");
-  assert.ok(breakAt > ledgerAt, "section break comes after monitoring");
-  assert.ok(etlAt > breakAt, "ETL workspace follows monitoring");
+  assert.doesNotMatch(html, /data-section="monitoring"/);
+  assert.doesNotMatch(html, /data-row="monitoring-title"/);
+  assert.doesNotMatch(html, /class="metrics"/);
+  assert.doesNotMatch(html, /class="ledger"/);
+  assert.doesNotMatch(html, /Account, readiness, and AI jobs/);
   assert.doesNotMatch(html, /data-section="payments"/);
   assert.doesNotMatch(html, /Payment analytics/);
   assert.doesNotMatch(html, /\/api\/payments\//);
+  assert.ok(etlAt > 0, "ETL workspace is present");
   assert.ok(databaseAt > etlAt, "database workspace follows ETL");
   assert.ok(queryBreakAt > databaseAt, "query break follows database configuration");
   assert.ok(queryAt > queryBreakAt, "query workspace follows database configuration");
@@ -475,22 +461,13 @@ test("dashboard separates monitoring from the query workspace", () => {
   assert.ok(footerAt > benchAt, "footer stays after the query workspace");
 
   assert.match(html, /Ask documents and tables/);
-  assert.match(html, /Account, readiness, and AI jobs/);
   assert.match(html, /class="section-break"/);
   assert.match(html, /class="query-workspace-shell"/);
-
-  const monitoringSlice = html.slice(monitoringAt, breakAt);
-  assert.match(monitoringSlice, /class="metrics"/);
-  assert.match(monitoringSlice, /class="ledger"/);
-  assert.doesNotMatch(monitoringSlice, /data-panel="rag"/);
-  assert.doesNotMatch(monitoringSlice, /data-row="query-inputs"/);
 
   const querySlice = html.slice(queryAt, footerAt);
   assert.match(querySlice, /data-panel="rag"/);
   assert.match(querySlice, /data-panel="text-to-sql"/);
   assert.match(querySlice, /data-panel="raw-sql"/);
-  assert.doesNotMatch(querySlice, /class="metrics"/);
-  assert.doesNotMatch(querySlice, /class="ledger"/);
 });
 
 test("dashboard RAG path falls back when SQLite is not configured", () => {
@@ -585,13 +562,11 @@ test("dashboard has no payment analytics UI or payment API endpoints", () => {
     },
     catalog,
   );
-  const monitoringAt = html.indexOf('data-section="monitoring"');
-  const breakAt = html.indexOf('data-section-break="monitoring-etl"');
   const etlAt = html.indexOf('data-section="etl"');
   const queryAt = html.indexOf('data-section="query"');
-  assert.ok(breakAt > monitoringAt, "ETL break follows monitoring");
-  assert.ok(etlAt > breakAt, "ETL follows monitoring directly");
+  assert.ok(etlAt > 0, "ETL is present");
   assert.ok(queryAt > etlAt, "query workspace stays below ETL");
+  assert.doesNotMatch(html, /data-section="monitoring"/);
   assert.doesNotMatch(html, /data-section="payments"/);
   assert.doesNotMatch(html, /data-row="payments-title"/);
   assert.doesNotMatch(html, /data-row="payments-workspace"/);
@@ -629,7 +604,8 @@ test("dashboard has no automations tab, inbox, or agents UI and keeps secrets ou
   assert.doesNotMatch(html, /Missed-call booking/);
   assert.doesNotMatch(html, /Inbox help|Front desk agents|id="gmail"|data-gmail-view=|gmailClientScript|gmail-connect/);
   assert.doesNotMatch(html, /data-section="payments"/);
-  assert.match(html, /data-bundle="rag"/);
+  assert.doesNotMatch(html, /data-section="monitoring"/);
+  assert.match(html, /data-showcase="rag"/);
   assert.match(html, /data-panel="rag"/);
   assert.equal(html.includes(secret), false);
 });

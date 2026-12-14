@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { AuthSpec, Bundle, Catalog, FieldSpec, Provider, Service, ServiceNeed } from "./types.js";
+import type { AuthSpec, Catalog, FieldSpec, Provider, Service, ServiceNeed } from "./types.js";
 
 function catalogFile(name: string): string {
   return fileURLToPath(new URL(`../catalog/${name}`, import.meta.url));
@@ -113,18 +113,6 @@ function parseService(value: unknown, index: number): Service {
   };
 }
 
-function parseBundle(value: unknown, index: number): Bundle {
-  const ctx = `Bundle ${index}`;
-  if (!isRecord(value)) throw new Error(`${ctx} must be an object.`);
-  return {
-    id: expectString(value.id, `${ctx} id`),
-    label: expectString(value.label, `${ctx} label`),
-    useCase: expectString(value.useCase, `${ctx} useCase`),
-    hint: expectString(value.hint, `${ctx} hint`),
-    serviceIds: expectStringList(value.serviceIds, `${ctx} serviceIds`),
-  };
-}
-
 function uniqueIds(ids: string[], label: string): void {
   const seen = new Set<string>();
   for (const id of ids) {
@@ -136,21 +124,16 @@ function uniqueIds(ids: string[], label: string): void {
 export function loadCatalog(): Catalog {
   const providersRaw = JSON.parse(readFileSync(catalogFile("providers.json"), "utf8")) as unknown;
   const servicesRaw = JSON.parse(readFileSync(catalogFile("services.json"), "utf8")) as unknown;
-  const bundlesRaw = JSON.parse(readFileSync(catalogFile("bundles.json"), "utf8")) as unknown;
   if (!isRecord(providersRaw) || !Array.isArray(providersRaw.providers)) {
     throw new Error("catalog/providers.json is missing providers.");
   }
   if (!isRecord(servicesRaw) || !Array.isArray(servicesRaw.services)) {
     throw new Error("catalog/services.json is missing services.");
   }
-  if (!isRecord(bundlesRaw) || !Array.isArray(bundlesRaw.bundles)) {
-    throw new Error("catalog/bundles.json is missing bundles.");
-  }
   const version = providersRaw.version;
   if (typeof version !== "number") throw new Error("catalog/providers.json is missing a version.");
   const providers = providersRaw.providers.map((provider, index) => parseProvider(provider, index));
   const services = servicesRaw.services.map((service, index) => parseService(service, index));
-  const bundles = bundlesRaw.bundles.map((bundle, index) => parseBundle(bundle, index));
   uniqueIds(
     providers.map((provider) => provider.id),
     "Provider",
@@ -159,12 +142,7 @@ export function loadCatalog(): Catalog {
     services.map((service) => service.id),
     "Service",
   );
-  uniqueIds(
-    bundles.map((bundle) => bundle.id),
-    "Bundle",
-  );
   const providerIds = new Set(providers.map((provider) => provider.id));
-  const serviceIds = new Set(services.map((service) => service.id));
   for (const service of services) {
     for (const need of service.needs) {
       for (const id of need.anyOf) {
@@ -174,18 +152,7 @@ export function loadCatalog(): Catalog {
       }
     }
   }
-  for (const bundle of bundles) {
-    for (const serviceId of bundle.serviceIds) {
-      if (!serviceIds.has(serviceId)) {
-        throw new Error(`Bundle ${bundle.id} references unknown service ${serviceId}.`);
-      }
-    }
-  }
-  return { version, providers, services, bundles };
-}
-
-export function findBundle(catalog: Catalog, id: string): Bundle | undefined {
-  return catalog.bundles.find((bundle) => bundle.id === id);
+  return { version, providers, services };
 }
 
 export function findProvider(catalog: Catalog, id: string): Provider | undefined {

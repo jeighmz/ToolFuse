@@ -12,7 +12,6 @@ const databaseUrl = parts("postgres", "://", "app", ":", "super", "secret", "pas
 
 const catalog: Catalog = {
   version: 1,
-  bundles: [],
   providers: [
     {
       id: "postgres",
@@ -165,7 +164,6 @@ test("broken database fails RAG with a connector message", async () => {
 test("local-only SQLite RAG passes without any API key", async () => {
   const localCatalog: Catalog = {
     version: 1,
-    bundles: [],
     providers: [
       {
         id: "sqlite",
