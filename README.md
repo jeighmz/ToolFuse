@@ -73,11 +73,9 @@ ToolFuse uses Google sign-in for **read-only** Gmail searches. It never asks for
 1. Create or select a [Google Cloud project](https://console.cloud.google.com/projectcreate) and [enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
 2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure the app name, support email and audience. For a personal Gmail account, choose **External**, keep the app in **Testing**, and add your address under **Audience → Test users**. Under **Data Access**, add only `https://www.googleapis.com/auth/gmail.readonly`.
 3. Under [Clients](https://console.cloud.google.com/auth/clients), create a **Desktop app** client and download its JSON. Keep this file private and outside the repo.
-4. Run `npm run tfai` (or `tfai` in your workspace). Under **Software**, select **Gmail → Import Desktop JSON and sign in**. Enter the downloaded file's path, not its contents. If a client is already on file, choose **Sign in with Google**.
-5. Approve read-only access in the browser, return to the terminal, and save your plan. Only then does ToolFuse store the imported client in `.tfai/gmail-client.json` (mode `0600`) and the connection in `.tfai/workspace.json`. Cancelling the wizard does not revoke permission already given to Google.
+4. Gmail is not part of the setup wizard's data-source menu (that step is Notion and Airtable only). Put a Desktop OAuth client JSON on file as `.tfai/gmail-client.json` (mode `0600`) or import it through the Gmail connector helpers when available, then ensure a Gmail connector is on the workspace plan.
+5. Approve read-only access in the browser when prompted. Cancelling sign-in does not revoke permission already given to Google.
 6. Run `npm run tfai -- gmail triage` (or `digest` / `radar`) from the same workspace to scan mail locally. ToolFuse does not mark mail as read, send, modify or delete messages, or feed email into an AI model.
-
-Choose **Connect later** to save Gmail as pending. Rerun the wizard when you're ready if `.tfai/gmail-client.json` is already in place.
 
 Google receives the search query. Search results are not saved to disk. The account address and refresh token stay in the local workspace file; access tokens are requested as needed. `tfai test` checks the Gmail profile without fetching messages. External apps in Testing typically need a new sign-in after seven days. Public distribution may require Google verification for the restricted Gmail scope.
 
@@ -103,7 +101,7 @@ Reports page through matching Gmail conversations, so large inboxes can take tim
 
 ### Connection tests
 
-`tfai test` uses the keys already on file for one safe read against each tool (open Postgres and close it, Stripe account lookup, Twilio account lookup, and so on). AI services are marked ready only when their required tools pass. Results are written in plain language. Nothing customer-facing is started.
+`tfai test` uses the keys already on file for one safe read against each connected tool (open Postgres and close it, Notion or Airtable account read when those sources are on the plan, and so on). AI services are marked ready only when their required tools pass. Results are written in plain language. Nothing customer-facing is started.
 
 ## Where data lives
 

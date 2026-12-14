@@ -18,8 +18,12 @@ import type {
 
 const SKIP = "__skip__";
 
-/** Inbox / agent stack stays in the catalog for other surfaces; the wizard is data + RAG only. */
-const WIZARD_EXCLUDED_SOFTWARE = new Set(["gmail"]);
+/**
+ * Wizard software is data-ingest only (docs / tables for ETL + RAG).
+ * Payments, CRM, calendar, messaging, and CMS stay out of the setup menus.
+ */
+const WIZARD_SOFTWARE_IDS = new Set(["notion", "airtable"]);
+/** Inbox / agent services stay out of the wizard; RAG remains. */
 const WIZARD_EXCLUDED_SERVICES = new Set(["agentic-frontdesk", "inbox-triage"]);
 
 export function wizardSuggestion(
@@ -29,7 +33,7 @@ export function wizardSuggestion(
   const suggestion = suggestionFor(businessType, mode);
   return {
     ...suggestion,
-    software: suggestion.software.filter((id) => !WIZARD_EXCLUDED_SOFTWARE.has(id)),
+    software: suggestion.software.filter((id) => WIZARD_SOFTWARE_IDS.has(id)),
     services: suggestion.services.filter((id) => !WIZARD_EXCLUDED_SERVICES.has(id)),
   };
 }
@@ -203,7 +207,7 @@ export async function runWizard(cwd: string): Promise<void> {
   let baseline = await loadWorkspace(cwd);
 
   p.intro("ToolFuse");
-  p.log.message("Connect databases and business software for data, queries, and RAG.");
+  p.log.message("Connect a database and optional doc sources for ETL, queries, and RAG.");
   p.log.message("Keys stay in .tfai/ on this machine. Press Ctrl+C anytime — nothing is written until you save.");
   const warning = catalogWarning(refresh);
   if (warning) p.log.warning(warning);
@@ -283,15 +287,15 @@ export async function runWizard(cwd: string): Promise<void> {
     if (connector) connectors.push(connector);
   }
 
-  p.log.step("Software");
+  p.log.step("Data sources");
   const softwareOptions = softwareChoices(catalog, suggestion.software, mode, firstRun);
   const savedSoftware = (baseline?.connectors ?? [])
     .map((connector) => connector.providerId)
-    .filter((id) => findProvider(catalog, id)?.group === "software");
+    .filter((id) => WIZARD_SOFTWARE_IDS.has(id));
   const initialSoftware = firstRun && mode === "quick" ? [...suggestion.software] : savedSoftware;
   const selected = guard(
     await p.multiselect({
-      message: "Which other tools run the business?",
+      message: "Which doc or table sources should we connect?",
       options: softwareOptions,
       initialValues: initialSoftware.filter((id) => softwareOptions.some((option) => option.value === id)),
       required: false,
@@ -420,9 +424,11 @@ function databaseChoices(catalog: Catalog, recommended: string, mode: RampMode, 
 }
 
 export function softwareChoices(catalog: Catalog, recommended: readonly string[], mode: RampMode, firstRun: boolean) {
-  const suggested = new Set(firstRun && mode === "quick" ? recommended : []);
-  const providers = orderByRecommendation(providersInGroup(catalog, "software"), [...suggested]).filter(
-    (provider) => !WIZARD_EXCLUDED_SOFTWARE.has(provider.id),
+  const suggested = new Set(
+    (firstRun && mode === "quick" ? recommended : []).filter((id) => WIZARD_SOFTWARE_IDS.has(id)),
+  );
+  const providers = orderByRecommendation(providersInGroup(catalog, "software"), [...suggested]).filter((provider) =>
+    WIZARD_SOFTWARE_IDS.has(provider.id),
   );
   return providers.map((provider) => ({
     value: provider.id,

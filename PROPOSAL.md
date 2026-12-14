@@ -8,11 +8,11 @@ The command is `tfai`. The interaction model follows the useful parts of a guide
 
 ```text
 ToolFuse
-Ramp AI onto the software this business already runs.
+Connect a database and optional doc sources for ETL, queries, and RAG.
 Keys stay in .tfai/ on this machine. Stop with Ctrl-C and nothing is written until you save.
 
 ◆ How do you want to start?
-● Quick ramp
+● Quick start
   a suggested stack for this kind of business
 ○ Custom
 
@@ -23,30 +23,29 @@ Northside Dental
 ● Local service
   salon, clinic, trades
 
-Suggested for local service: Postgres, plus Google Calendar, Twilio, Stripe, QuickBooks.
+Suggested for local service: Postgres, plus Notion, Airtable.
 
 ◆ Where do the records live?
 ● Postgres
   records · suggested
 
-◆ Which other tools run the business?
-● Google Calendar, Twilio, Stripe, QuickBooks
+◆ Which doc or table sources should we connect?
+● Notion, Airtable
 
-◆ Which AI services should we stage?
-● Front desk agent, Answer from your own records
+◆ Which AI services should we add?
+● Ask documents (RAG showcase)
 
 Plan
   + Postgres                 key on file
-  ~ Google Calendar          sign-in later
-  ~ Twilio                   on the stack · no key yet
+  ~ Notion                   on the stack · no key yet
+  ~ Airtable                 on the stack · no key yet
 
-  + Answer from your own records   ready to stage
-  ~ Front desk agent               waiting · Google Calendar sign-in; Twilio key
+  + Ask documents (RAG showcase)   ready to stage
 
 Nothing is live. A later apply step will verify each key.
 ```
 
-Quick ramp pre-checks a stack for the kind of business. Custom starts with nothing checked. Both paths use the same menus. OAuth tools (Gmail, Google Calendar, QuickBooks, Salesforce) stay on the plan as "sign-in later" instead of asking for a password we cannot use yet.
+Quick start pre-checks a stack for the kind of business. Custom starts with nothing checked. Both paths use the same menus. The wizard only offers databases plus Notion and Airtable as optional doc/table sources — not payments, CRM, calendar, messaging, or CMS tools.
 
 ## Security boundary
 
@@ -67,7 +66,7 @@ A bot wall or a client-rendered page is reported as inconclusive. The hints we a
 
 **In this repo.**
 
-`tfai` walks a business through name, kind of business, database, the rest of the stack, and which services to stage. `tfai plan` prints the same picture later. Re-running the wizard can keep, replace, or drop a saved key.
+`tfai` walks a business through name, kind of business, database, optional Notion/Airtable sources, and which services to stage (RAG). `tfai plan` prints the same picture later. Re-running the wizard can keep, replace, or drop a saved key.
 
 Exit: someone can finish the wizard and read a plan that says what is on file and what each service is waiting on.
 
@@ -85,9 +84,9 @@ Exit: every provider in the menu comes back confirmed, drifted, inconclusive, or
 
 `tfai test` checks the keys the business pasted against the real services and writes `.tfai/test-report.json` in plain language.
 
-- Postgres / Supabase / MySQL / MongoDB / SQLite: open a short connection, run a trivial read, and close it.
-- Stripe: `GET /v1/account` with the restricted or secret key.
-- Twilio, Shopify, Slack, HubSpot, Notion, Airtable, Calendly, Square, Webflow, WordPress: one authenticated read that does not change customer data.
+- Postgres / Supabase / MySQL / MongoDB / SQLite and other database connectors: open a short connection, run a trivial read, and close it.
+- Notion and Airtable (wizard data sources): one authenticated read that does not change customer data.
+- Other catalog providers still supported by `tfai test` when already on file: one safe account or docs read each.
 - OAuth providers: still reported as sign-in later.
 - Staged AI services: pass only when the tools they need also pass. The service runtime itself still turns on in a later apply step.
 

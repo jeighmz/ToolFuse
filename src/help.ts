@@ -121,11 +121,11 @@ Requires a workspace from "tfai" first.`,
         cmd(
           "tfai test",
           `Checks whether the keys already on file actually work: opens a short
-database connection, asks Stripe or Twilio for a safe account read, and so on.
-AI services pass only when the tools they need also pass. Writes
-.tfai/test-report.json without secret values. Exit code 1 if something failed.
-Uses your keys for one read each — it does not scrape dashboards for credentials.
-Requires a workspace from "tfai" first.`,
+database connection, asks Notion or Airtable for a safe account read when those
+sources are connected, and so on. AI services pass only when the tools they need
+also pass. Writes .tfai/test-report.json without secret values. Exit code 1 if
+something failed. Uses your keys for one read each — it does not scrape
+dashboards for credentials. Requires a workspace from "tfai" first.`,
         ),
     ),
   );
@@ -147,9 +147,10 @@ Reports use local rules, not cloud AI.`),
       "Catalog",
       cmd(
         "tfai catalog",
-        `Lists the databases, business software, and AI services ToolFuse knows
-about. The setup wizard offers database and data/RAG tools from this menu
-(not inbox, agent, or payment-analytics surfaces). Read-only; does not need a workspace.`,
+        `Lists the databases, software connectors, and AI services ToolFuse knows
+about. The setup wizard only offers databases, Notion, Airtable, and RAG from
+this menu — not payments, CRM, calendar, messaging, or CMS tools. Read-only;
+does not need a workspace.`,
       ) +
         cmd(
           "tfai catalog refresh",

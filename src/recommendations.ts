@@ -44,25 +44,25 @@ export const RECOMMENDATIONS: Record<BusinessType, StackSuggestion> = {
   "local-service": {
     database: "postgres",
     databaseAlternatives: ["mysql", "sheets"],
-    software: ["google-calendar", "twilio", "stripe", "quickbooks"],
+    software: ["notion", "airtable"],
     services: ["rag"],
   },
   professional: {
     database: "postgres",
     databaseAlternatives: ["sheets", "excel"],
-    software: ["google-calendar", "hubspot", "quickbooks"],
+    software: ["notion", "airtable"],
     services: ["rag"],
   },
   retail: {
     database: "postgres",
     databaseAlternatives: ["mysql", "sheets"],
-    software: ["shopify", "stripe"],
+    software: ["airtable", "notion"],
     services: ["rag"],
   },
   hospitality: {
     database: "postgres",
     databaseAlternatives: ["excel", "mysql"],
-    software: ["square", "google-calendar", "twilio"],
+    software: ["notion", "airtable"],
     services: ["rag"],
   },
   other: {
