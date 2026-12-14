@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "bundles": [
+    {
+      "id": "rag",
+      "label": "Answer from your records",
+      "useCase": "RAG",
+      "hint": "questions answered from the business's own data",
+      "serviceIds": ["rag"]
+    },
+    {
+      "id": "agents",
+      "label": "Front desk agents",
+      "useCase": "Agents",
+      "hint": "book, answer, and route customers",
+      "serviceIds": ["agentic-frontdesk"]
+    },
+    {
+      "id": "inbox",
+      "label": "Inbox help",
+      "useCase": "Inbox",
+      "hint": "draft replies a person can send",
+      "serviceIds": ["inbox-triage"]
+    }
+  ]
+}

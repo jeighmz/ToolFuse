@@ -1,0 +1,564 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "postgres",
+      "label": "Postgres",
+      "hint": "records",
+      "group": "database",
+      "docsUrl": "https://www.postgresql.org/docs/current/libpq-connect.html",
+      "credentialHint": "Use the database URL from your host. It includes the password.",
+      "docMarkers": ["connection string"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "connectionString",
+            "label": "Database URL",
+            "kind": "secret",
+            "hint": "Starts with postgres:// and includes the password.",
+            "pattern": "^postgres(ql)?:\\/\\/\\S+$",
+            "patternHint": "postgres://host:5432/dbname"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mysql",
+      "label": "MySQL",
+      "hint": "records",
+      "group": "database",
+      "docsUrl": "https://dev.mysql.com/doc/refman/8.4/en/connecting-using-uri-or-key-value-pairs.html",
+      "credentialHint": "Use the database URL from your host. It includes the password.",
+      "docMarkers": ["mysql://"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "connectionString",
+            "label": "Database URL",
+            "kind": "secret",
+            "hint": "Starts with mysql:// and includes the password.",
+            "pattern": "^mysql:\\/\\/\\S+$",
+            "patternHint": "mysql://host:3306/dbname"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sqlite",
+      "label": "SQLite",
+      "hint": "local file",
+      "group": "database",
+      "docsUrl": "https://www.sqlite.org/uri.html",
+      "credentialHint": "Point at the database file. terraform4ai stores the path, not a copy of the file.",
+      "docMarkers": ["URI filename"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "filePath",
+            "label": "Database file",
+            "kind": "text",
+            "hint": "Path to the SQLite file.",
+            "patternHint": "./data/business.db"
+          }
+        ]
+      }
+    },
+    {
+      "id": "supabase",
+      "label": "Supabase",
+      "hint": "hosted Postgres",
+      "group": "database",
+      "docsUrl": "https://supabase.com/docs/guides/database/connecting-to-postgres",
+      "credentialHint": "Supabase → Project Settings → Database → Connection string → URI.",
+      "docMarkers": ["connection string"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "connectionString",
+            "label": "Database URL",
+            "kind": "secret",
+            "hint": "The URI from Project Settings → Database. Prefer the pooler URI for serverless apps.",
+            "pattern": "^postgres(ql)?:\\/\\/\\S+$",
+            "patternHint": "postgres://host:5432/postgres"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mongodb",
+      "label": "MongoDB",
+      "hint": "documents",
+      "group": "database",
+      "docsUrl": "https://www.mongodb.com/docs/manual/reference/connection-string/",
+      "credentialHint": "Atlas → Database → Connect → Drivers. Copy the connection string.",
+      "docMarkers": ["mongodb://"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "connectionString",
+            "label": "Database URL",
+            "kind": "secret",
+            "hint": "Starts with mongodb:// or mongodb+srv://.",
+            "pattern": "^mongodb(\\+srv)?:\\/\\/\\S+$",
+            "patternHint": "mongodb+srv://cluster.example.net/db"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cosmos",
+      "label": "Azure Cosmos DB",
+      "hint": "documents in Azure",
+      "group": "database",
+      "docsUrl": "https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-manage-account-keys",
+      "credentialHint": "Azure portal → your Cosmos account → Keys. Copy the URI and the Primary Key. Do not paste the key into chat.",
+      "docMarkers": ["primary key"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "endpoint",
+            "label": "Account URI",
+            "kind": "text",
+            "hint": "Starts with https:// and ends with documents.azure.com.",
+            "pattern": "^https://[a-z0-9-]+\\.documents\\.azure\\.com(:443)?/?$",
+            "patternHint": "https://account.documents.azure.com"
+          },
+          {
+            "id": "accountKey",
+            "label": "Primary key",
+            "kind": "secret",
+            "hint": "The primary key from the Keys blade.",
+            "pattern": "^[A-Za-z0-9+/]{40,}={0,2}$",
+            "patternHint": "base64 primary key"
+          }
+        ]
+      }
+    },
+    {
+      "id": "firestore",
+      "label": "Google Cloud Firestore",
+      "hint": "documents in Google Cloud",
+      "group": "database",
+      "docsUrl": "https://cloud.google.com/firestore/docs/security/iam",
+      "credentialHint": "Google Cloud console → IAM → Service accounts → Keys → JSON. Enter the project id and the path to that file. Do not paste the JSON.",
+      "docMarkers": ["service account"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "projectId",
+            "label": "Project id",
+            "kind": "text",
+            "hint": "The Google Cloud project that owns the database.",
+            "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$",
+            "patternHint": "my-shop-123"
+          },
+          {
+            "id": "serviceAccountPath",
+            "label": "Service account file",
+            "kind": "secret",
+            "hint": "Path to the JSON key file.",
+            "pattern": "^(?!\\{).+\\.json$",
+            "patternHint": "./secrets/firestore-admin.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "firebase",
+      "label": "Firebase",
+      "hint": "app backend",
+      "group": "database",
+      "docsUrl": "https://firebase.google.com/docs/admin/setup",
+      "credentialHint": "Firebase console → Project settings → Service accounts → Generate new private key. Enter the path to that file. Do not paste the JSON.",
+      "docMarkers": ["service account"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "serviceAccountPath",
+            "label": "Service account file",
+            "kind": "text",
+            "hint": "Path to the JSON key file.",
+            "pattern": "^(?!\\{).+\\.json$",
+            "patternHint": "./secrets/firebase-admin.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "excel",
+      "label": "Excel",
+      "hint": "spreadsheet file",
+      "group": "database",
+      "docsUrl": "https://support.microsoft.com/en-us/excel",
+      "credentialHint": "Point at the .xlsx workbook on this machine. terraform4ai stores the path, not a copy of the file.",
+      "docMarkers": ["workbook"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "filePath",
+            "label": "Workbook file",
+            "kind": "text",
+            "hint": "Path to an .xlsx file.",
+            "pattern": "^.+\\.[xX][lL][sS][xX]$",
+            "patternHint": "./books/orders.xlsx"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sheets",
+      "label": "Google Sheets",
+      "hint": "spreadsheet in Google",
+      "group": "database",
+      "docsUrl": "https://developers.google.com/sheets/api/guides/concepts",
+      "credentialHint": "Paste the spreadsheet link. Create a service account, download its JSON key, and share the sheet with that account's email. Enter the path to the JSON file. Do not paste the JSON.",
+      "docMarkers": ["spreadsheet"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "spreadsheetId",
+            "label": "Spreadsheet link or id",
+            "kind": "text",
+            "hint": "The link from the browser, or the id in that link.",
+            "pattern": "^(https://docs\\.google\\.com/spreadsheets/d/)?[a-zA-Z0-9-_]{20,}([/?#].*)?$",
+            "patternHint": "https://docs.google.com/spreadsheets/d/…"
+          },
+          {
+            "id": "serviceAccountPath",
+            "label": "Service account file",
+            "kind": "secret",
+            "hint": "Path to the JSON key file. Share the sheet with the email inside that file.",
+            "pattern": "^(?!\\{).+\\.json$",
+            "patternHint": "./secrets/sheets-reader.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stripe",
+      "label": "Stripe",
+      "hint": "cards and invoices",
+      "group": "software",
+      "docsUrl": "https://docs.stripe.com/keys",
+      "credentialHint": "Stripe Dashboard → Developers → API keys. A restricted key is enough.",
+      "docMarkers": ["secret key"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "secretKey",
+            "label": "Restricted API key",
+            "kind": "secret",
+            "hint": "Starts with rk_ or sk_.",
+            "pattern": "^(sk|rk)_(test|live)_[A-Za-z0-9]+$",
+            "patternHint": "rk_live_… or sk_test_…"
+          }
+        ]
+      }
+    },
+    {
+      "id": "square",
+      "label": "Square",
+      "hint": "in-person payments",
+      "group": "software",
+      "docsUrl": "https://developer.squareup.com/docs/build-basics/access-tokens",
+      "credentialHint": "Square Developer Console → Credentials. Use a sandbox token while you are testing.",
+      "docMarkers": ["access token"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "accessToken",
+            "label": "Access token",
+            "kind": "secret",
+            "hint": "Production or sandbox access token from the Developer Console."
+          }
+        ]
+      }
+    },
+    {
+      "id": "shopify",
+      "label": "Shopify",
+      "hint": "online store",
+      "group": "software",
+      "docsUrl": "https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens",
+      "credentialHint": "Shopify admin → Settings → Apps → Develop apps → API credentials.",
+      "docMarkers": ["access token"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "adminAccessToken",
+            "label": "Admin API access token",
+            "kind": "secret",
+            "hint": "Shown once when you install the custom app.",
+            "pattern": "^shp(at|ca|tk)_",
+            "patternHint": "shpat_…"
+          },
+          {
+            "id": "shopDomain",
+            "label": "Shop domain",
+            "kind": "text",
+            "hint": "The *.myshopify.com hostname, without https://.",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.myshopify\\.com$",
+            "patternHint": "northside.myshopify.com"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quickbooks",
+      "label": "QuickBooks",
+      "hint": "books",
+      "group": "software",
+      "docsUrl": "https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization",
+      "credentialHint": "QuickBooks connects with Intuit sign-in.",
+      "docMarkers": ["OAuth"],
+      "auth": {
+        "type": "oauth",
+        "note": "QuickBooks uses Intuit sign-in. That connection is a later phase, so this stays pending."
+      }
+    },
+    {
+      "id": "hubspot",
+      "label": "HubSpot",
+      "hint": "pipeline",
+      "group": "software",
+      "docsUrl": "https://developers.hubspot.com/docs/guides/apps/private-apps/overview",
+      "credentialHint": "HubSpot → Settings → Integrations → Private Apps. Create one and copy the token.",
+      "docMarkers": ["private app"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "privateAppToken",
+            "label": "Private app token",
+            "kind": "secret",
+            "hint": "Starts with pat-.",
+            "pattern": "^pat-",
+            "patternHint": "pat-na1-…"
+          }
+        ]
+      }
+    },
+    {
+      "id": "salesforce",
+      "label": "Salesforce",
+      "hint": "pipeline",
+      "group": "software",
+      "docsUrl": "https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/intro_oauth_and_connected_apps.htm",
+      "credentialHint": "Salesforce connects with a connected app.",
+      "docMarkers": ["OAuth"],
+      "auth": {
+        "type": "oauth",
+        "note": "Salesforce uses a connected app and sign-in. That connection is a later phase, so this stays pending."
+      }
+    },
+    {
+      "id": "gmail",
+      "label": "Gmail",
+      "hint": "customer email",
+      "group": "software",
+      "docsUrl": "https://developers.google.com/gmail/api/auth/scopes",
+      "credentialHint": "Gmail connects with Google sign-in.",
+      "docMarkers": ["OAuth", "Gmail"],
+      "auth": {
+        "type": "oauth",
+        "note": "Gmail uses Google sign-in. That connection is a later phase, so this stays pending."
+      }
+    },
+    {
+      "id": "google-calendar",
+      "label": "Google Calendar",
+      "hint": "appointments",
+      "group": "software",
+      "docsUrl": "https://developers.google.com/workspace/calendar/api/guides/auth",
+      "credentialHint": "Google Calendar connects with Google sign-in.",
+      "docMarkers": ["OAuth", "Calendar"],
+      "auth": {
+        "type": "oauth",
+        "note": "Google Calendar uses Google sign-in. That connection is a later phase, so this stays pending."
+      }
+    },
+    {
+      "id": "slack",
+      "label": "Slack",
+      "hint": "team chat",
+      "group": "software",
+      "docsUrl": "https://api.slack.com/authentication/token-types",
+      "credentialHint": "api.slack.com/apps → your app → OAuth & Permissions → Bot User OAuth Token.",
+      "docMarkers": ["xoxb"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "botToken",
+            "label": "Bot token",
+            "kind": "secret",
+            "hint": "Starts with xoxb-.",
+            "pattern": "^xoxb-",
+            "patternHint": "xoxb-…"
+          }
+        ]
+      }
+    },
+    {
+      "id": "twilio",
+      "label": "Twilio",
+      "hint": "phone and SMS",
+      "group": "software",
+      "docsUrl": "https://www.twilio.com/docs/usage/requests-to-twilio",
+      "credentialHint": "Twilio Console home shows the Account SID and Auth Token together.",
+      "docMarkers": ["Account SID"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "accountSid",
+            "label": "Account SID",
+            "kind": "text",
+            "hint": "Starts with AC.",
+            "pattern": "^AC[a-fA-F0-9]{32}$",
+            "patternHint": "AC…"
+          },
+          {
+            "id": "authToken",
+            "label": "Auth token",
+            "kind": "secret",
+            "hint": "The token next to the Account SID."
+          }
+        ]
+      }
+    },
+    {
+      "id": "calendly",
+      "label": "Calendly",
+      "hint": "booking links",
+      "group": "software",
+      "docsUrl": "https://developer.calendly.com/getting-started",
+      "credentialHint": "Calendly → Integrations & apps → API and webhooks → Personal access tokens.",
+      "docMarkers": ["personal access token"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "personalAccessToken",
+            "label": "Personal access token",
+            "kind": "secret",
+            "hint": "Create one under API and webhooks.",
+            "pattern": "^eyJ[A-Za-z0-9_-]+\\.",
+            "patternHint": "eyJ…"
+          }
+        ]
+      }
+    },
+    {
+      "id": "notion",
+      "label": "Notion",
+      "hint": "docs and wiki",
+      "group": "software",
+      "docsUrl": "https://developers.notion.com/docs/authorization",
+      "credentialHint": "notion.so/profile/integrations → your integration → Internal Integration Secret. Share the pages you want read.",
+      "docMarkers": ["integration"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "integrationSecret",
+            "label": "Integration secret",
+            "kind": "secret",
+            "hint": "Starts with ntn_ or secret_.",
+            "pattern": "^(ntn_|secret_)",
+            "patternHint": "ntn_…"
+          }
+        ]
+      }
+    },
+    {
+      "id": "airtable",
+      "label": "Airtable",
+      "hint": "structured tables",
+      "group": "software",
+      "docsUrl": "https://airtable.com/developers/web/api/authentication",
+      "credentialHint": "airtable.com/create/tokens → create a personal access token scoped to the bases you want.",
+      "docMarkers": ["personal access token"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "personalAccessToken",
+            "label": "Personal access token",
+            "kind": "secret",
+            "hint": "Starts with pat.",
+            "pattern": "^pat[A-Za-z0-9]{10,}$",
+            "patternHint": "pat…"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wordpress",
+      "label": "WordPress",
+      "hint": "site and content",
+      "group": "software",
+      "docsUrl": "https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/",
+      "credentialHint": "WP Admin → Users → Profile → Application Passwords. Keep the spaces in the password.",
+      "docMarkers": ["application password"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "siteUrl",
+            "label": "Site URL",
+            "kind": "text",
+            "hint": "The public site address.",
+            "pattern": "^https://\\S+$",
+            "patternHint": "https://example.com"
+          },
+          {
+            "id": "username",
+            "label": "Username",
+            "kind": "text",
+            "hint": "The WordPress user that owns the application password."
+          },
+          {
+            "id": "applicationPassword",
+            "label": "Application password",
+            "kind": "secret",
+            "hint": "Include the spaces WordPress shows you."
+          }
+        ]
+      }
+    },
+    {
+      "id": "webflow",
+      "label": "Webflow",
+      "hint": "marketing site",
+      "group": "software",
+      "docsUrl": "https://developers.webflow.com/data/reference/authentication",
+      "credentialHint": "Webflow → Site settings → Apps & integrations → API access.",
+      "docMarkers": ["API token"],
+      "auth": {
+        "type": "fields",
+        "fields": [
+          {
+            "id": "apiToken",
+            "label": "API token",
+            "kind": "secret",
+            "hint": "A site API token with read access to the content you want."
+          }
+        ]
+      }
+    }
+  ]
+}

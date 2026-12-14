@@ -1,0 +1,8 @@
+Ridgeway Outfitters gift cards
+
+- Gift cards never expire.
+- No fees for inactivity or balance checks.
+- Balances can be checked in store or at ridgeway.example/giftcard (demo URL).
+- Lost cards: we replace the remaining balance only when the original purchase receipt and card number are on file.
+- Gift cards cannot be redeemed for cash except where required by law.
+- Stacking: up to two gift cards may be applied to a single order.

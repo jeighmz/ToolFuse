@@ -1,0 +1,35 @@
+{
+  "name": "terraform4ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ramp a small business onto AI from the software it already runs.",
+  "type": "module",
+  "bin": {
+    "tfai": "./dist/cli.js"
+  },
+  "scripts": {
+    "tfai": "tsx src/cli.ts",
+    "dev": "tsx src/cli.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts",
+    "seed:shoes": "node samples/shoe-company/seed.mjs",
+    "rag:demo": "tsx src/cli.ts rag demo"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.11.0",
+    "exceljs": "^4.4.0",
+    "mongodb": "^7.10.0",
+    "mysql2": "^3.26.6",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
