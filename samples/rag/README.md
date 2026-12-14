@@ -47,6 +47,10 @@ npm run tfai -- rag          # interactive questions
 
 The index is written to `.tfai/rag/` in the current working directory (mode `0700` / files `0600`, same privacy pattern as the rest of tfai).
 
+## Dashboard (Ask documents showcase)
+
+After ingest or `rag demo`, run `npm run tfai -- dashboard` from the same folder and use **query workspace → Ask documents**. Connect remote stores or drag-and-drop more files from the **ETL loading workspace** above the query panels.
+
 ## If Ollama is missing
 
 `tfai rag` fails with a plain-language message: install and start Ollama, pull the two models above, then try again. Nothing is sent to the public internet when you ask a question.

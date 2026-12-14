@@ -3,8 +3,8 @@
   "services": [
     {
       "id": "rag",
-      "label": "Answer from your own records",
-      "hint": "RAG over a database or docs",
+      "label": "Ask documents (RAG showcase)",
+      "hint": "Retained showcase: RAG over indexed docs or a database",
       "needs": [
         {
           "label": "a database or a doc source",
@@ -23,32 +23,6 @@
             "airtable",
             "wordpress"
           ]
-        }
-      ]
-    },
-    {
-      "id": "agentic-frontdesk",
-      "label": "Front desk agent",
-      "hint": "book, answer, and route customers",
-      "needs": [
-        {
-          "label": "a calendar or booking tool",
-          "anyOf": ["google-calendar", "calendly"]
-        },
-        {
-          "label": "a way to reach customers",
-          "anyOf": ["twilio", "gmail", "slack"]
-        }
-      ]
-    },
-    {
-      "id": "inbox-triage",
-      "label": "Inbox drafts",
-      "hint": "draft replies from email or Slack",
-      "needs": [
-        {
-          "label": "an inbox",
-          "anyOf": ["gmail", "slack"]
         }
       ]
     }

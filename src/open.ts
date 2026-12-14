@@ -2,12 +2,13 @@ import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { UserError } from "./errors.js";
-import { containsSecretLike } from "./redact.js";
+import type { GmailConnector } from "./gmail.js";
+import { isGmailView } from "./gmail-intelligence.js";
 import type { VectorStoreConnectInput } from "./vector-store-connect.js";
 
 export type { VectorStoreConnectInput } from "./vector-store-connect.js";
 
-function openUrl(url: string): Promise<void> {
+export function openUrl(url: string): Promise<void> {
   const platform = process.platform;
   const cmd = platform === "darwin" ? "open" : platform === "win32" ? "cmd" : "xdg-open";
   const args = platform === "win32" ? ["/c", "start", "", url] : [url];
@@ -98,21 +99,7 @@ export type SqlRawHandler = (sql: string) => Promise<{
   rows: Record<string, unknown>[];
 }>;
 
-export type PaymentApiHandler = () => Promise<unknown>;
-export type PaymentLoginHandler = (body: unknown) => Promise<unknown>;
-
 export type DatabaseConnectHandler = (body: unknown) => Promise<unknown>;
-
-export type AutomationOp =
-  | "palette"
-  | "list"
-  | "save"
-  | "dry-run"
-  | "connect"
-  | "inference-read"
-  | "inference-save";
-
-export type AutomationHandler = (request: { op: AutomationOp; body?: unknown }) => Promise<unknown>;
 
 /**
  * Serves a single HTML page on 127.0.0.1, opens the system browser, then stops
@@ -123,13 +110,13 @@ export type AutomationHandler = (request: { op: AutomationOp; body?: unknown }) 
  * Optional onVectorStore* wires connect / disconnect / status for external RAG stores.
  * Optional onSqlAsk / onSqlSchema wire text-to-SQL endpoints separately from RAG.
  * Optional onSqlRaw wires POST /api/sql/raw for hard-coded SELECT statements.
- * Optional onPayment* wires sign-in, pull, and sign-out for payment analytics.
  */
 export async function serveAndOpenHtml(
-  html: string,
+  html: string | (() => string),
   options: {
     idleTimeoutMs?: number;
     openBrowser?: boolean;
+    gmail?: GmailConnector;
     onAsk?: RagAskHandler;
     onVectorStoreConnect?: VectorStoreConnectHandler;
     onVectorStoreDisconnect?: VectorStoreDisconnectHandler;
@@ -138,12 +125,7 @@ export async function serveAndOpenHtml(
     onSqlAsk?: SqlAskHandler;
     onSqlSchema?: SqlSchemaHandler;
     onSqlRaw?: SqlRawHandler;
-    onPaymentRead?: PaymentApiHandler;
-    onPaymentLogin?: PaymentLoginHandler;
-    onPaymentPull?: PaymentApiHandler;
-    onPaymentLogout?: PaymentApiHandler;
     onDatabaseConnect?: DatabaseConnectHandler;
-    onAutomation?: AutomationHandler;
   } = {},
 ): Promise<{ url: string; close: () => Promise<void> }> {
   const idleTimeoutMs = options.idleTimeoutMs ?? 30 * 60 * 1000;
@@ -156,12 +138,7 @@ export async function serveAndOpenHtml(
   const onSqlAsk = options.onSqlAsk;
   const onSqlSchema = options.onSqlSchema;
   const onSqlRaw = options.onSqlRaw;
-  const onPaymentRead = options.onPaymentRead;
-  const onPaymentLogin = options.onPaymentLogin;
-  const onPaymentPull = options.onPaymentPull;
-  const onPaymentLogout = options.onPaymentLogout;
   const onDatabaseConnect = options.onDatabaseConnect;
-  const onAutomation = options.onAutomation;
   let idleTimer: NodeJS.Timeout | null = null;
   let closed = false;
 
@@ -182,8 +159,71 @@ export async function serveAndOpenHtml(
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
       });
-      res.end(html);
+      res.end(typeof html === "function" ? html() : html);
       bump();
+      return;
+    }
+
+    const gmail = options.gmail;
+    const callback = "/oauth/gmail/callback";
+    if (gmail && (pathOnly === callback || pathOnly.startsWith("/api/gmail/"))) {
+      bump();
+      const origin = `http://127.0.0.1:${req.socket.localPort}`;
+      if (req.headers.host !== new URL(origin).host) {
+        sendJson(res, 403, { error: "Open the local ToolFuse dashboard." });
+        return;
+      }
+      const cookie = (state: string) =>
+        `tfai_gmail=${state}; Path=${callback}; Max-Age=${state ? 600 : 0}; HttpOnly; SameSite=Lax`;
+      if (pathOnly === callback && req.method === "GET") {
+        const params = new URLSearchParams(url.slice(callback.length));
+        const state = req.headers.cookie?.match(/(?:^|;\s*)tfai_gmail=([\w-]+)/)?.[1];
+        // Strip Google's code from the address bar; never echo callback parameters.
+        void (async () => {
+          let result = "connected";
+          try {
+            await gmail.complete(params, state);
+          } catch {
+            result = params.get("error") === "access_denied" ? "cancelled" : "failed";
+          }
+          res.writeHead(303, {
+            location: `/?gmail=${result}#gmail`,
+            "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
+            "set-cookie": cookie(""),
+          });
+          res.end();
+        })();
+        return;
+      }
+      if (req.method !== "POST" || req.headers.origin !== origin ||
+          req.headers["content-type"]?.split(";")[0] !== "application/json") {
+        sendJson(res, 403, { error: "Use the local ToolFuse dashboard for Gmail." });
+        return;
+      }
+      void (async () => {
+        try {
+          if (pathOnly === "/api/gmail/connect") {
+            const flow = await gmail.begin(origin + callback);
+            res.setHeader("set-cookie", cookie(flow.state));
+            sendJson(res, 200, { url: flow.url });
+          } else if (pathOnly === "/api/gmail/disconnect") {
+            await gmail.disconnect();
+            res.setHeader("set-cookie", cookie(""));
+            sendJson(res, 200, { connected: false });
+          } else if (pathOnly === "/api/gmail/search") {
+            const body = await readJsonBody(req);
+            const query = body && typeof body === "object" && "query" in body ? body.query : "";
+            sendJson(res, 200, await gmail.search(typeof query === "string" ? query : ""));
+          } else {
+            const view = pathOnly.slice("/api/gmail/".length);
+            if (!isGmailView(view)) return sendJson(res, 404, { error: "Unknown Gmail action." });
+            sendJson(res, 200, await gmail.report(view));
+          }
+        } catch (err) {
+          sendJson(res, 400, { error: err instanceof UserError ? err.message : "Gmail request failed." });
+        }
+      })();
       return;
     }
 
@@ -366,80 +406,6 @@ export async function serveAndOpenHtml(
         } catch (err) {
           const message = err instanceof Error ? err.message : "SQL ask failed.";
           sendJson(res, 500, { error: message });
-        }
-      })();
-      return;
-    }
-
-    const runPayment = (handler: PaymentApiHandler | PaymentLoginHandler | undefined, withBody: boolean): void => {
-      bump();
-      void (async () => {
-        if (!handler) {
-          sendJson(res, 501, { error: "Payment analytics is not available on this dashboard server." });
-          return;
-        }
-        try {
-          const result = withBody ? await (handler as PaymentLoginHandler)(await readJsonBody(req)) : await (handler as PaymentApiHandler)();
-          sendJson(res, 200, result);
-        } catch (err) {
-          if (err instanceof SyntaxError) {
-            sendJson(res, 400, { error: "Could not read that request." });
-            return;
-          }
-          const fallback = "Payment request failed.";
-          const message = err instanceof Error && err.message && !containsSecretLike(err.message) ? err.message : fallback;
-          sendJson(res, err instanceof UserError ? 400 : 500, { error: message });
-        }
-      })();
-    };
-
-    if (req.method === "GET" && pathOnly === "/api/payments") {
-      runPayment(onPaymentRead, false);
-      return;
-    }
-    if (req.method === "POST" && pathOnly === "/api/payments/login") {
-      runPayment(onPaymentLogin, true);
-      return;
-    }
-    if (req.method === "POST" && pathOnly === "/api/payments/pull") {
-      runPayment(onPaymentPull, false);
-      return;
-    }
-    if (req.method === "POST" && pathOnly === "/api/payments/logout") {
-      runPayment(onPaymentLogout, false);
-      return;
-    }
-
-    const automationOp = ((): { op: AutomationOp; withBody: boolean } | null => {
-      if (req.method === "GET" && pathOnly === "/api/automations/palette") return { op: "palette", withBody: false };
-      if (req.method === "GET" && pathOnly === "/api/automations") return { op: "list", withBody: false };
-      if (req.method === "POST" && pathOnly === "/api/automations") return { op: "save", withBody: true };
-      if (req.method === "POST" && pathOnly === "/api/automations/dry-run") return { op: "dry-run", withBody: true };
-      if (req.method === "POST" && pathOnly === "/api/automations/connect") return { op: "connect", withBody: true };
-      if (req.method === "GET" && pathOnly === "/api/automations/inference") return { op: "inference-read", withBody: false };
-      if (req.method === "POST" && pathOnly === "/api/automations/inference") return { op: "inference-save", withBody: true };
-      return null;
-    })();
-
-    if (automationOp) {
-      bump();
-      void (async () => {
-        if (!onAutomation) {
-          sendJson(res, 501, { error: "Automations are not available on this dashboard server." });
-          return;
-        }
-        try {
-          const body = automationOp.withBody ? await readJsonBody(req) : undefined;
-          const result = await onAutomation({ op: automationOp.op, body });
-          sendJson(res, 200, result);
-        } catch (err) {
-          if (err instanceof SyntaxError) {
-            sendJson(res, 400, { error: "Could not read that request." });
-            return;
-          }
-          const fallback = "Automation request failed.";
-          const message = err instanceof Error && err.message && !containsSecretLike(err.message) ? err.message : fallback;
-          sendJson(res, err instanceof UserError ? 400 : 500, { error: message });
         }
       })();
       return;

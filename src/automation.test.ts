@@ -35,7 +35,7 @@ function workspace(overrides: Partial<Workspace> = {}): Workspace {
       { providerId: "gmail", status: "pending-oauth", fields: {}, formatOk: null },
       { providerId: "shopify", status: "skipped", fields: {}, formatOk: null },
     ],
-    services: ["inbox-triage", "agentic-frontdesk", "rag"],
+    services: ["rag"],
     ...overrides,
   };
 }
@@ -69,7 +69,7 @@ test("palette and dashboard omit example connection strings that look like secre
   assert.equal(containsSecretLike(JSON.stringify(buildPalette(catalog, bare))), false);
   const html = renderDashboardHtml(bare, catalog);
   assert.equal(containsSecretLike(html), false);
-  assert.match(html, /id="lookup-records-form"/);
+  assert.doesNotMatch(html, /data-section="automations"/);
   assert.doesNotMatch(html, /user:password@/);
 });
 
@@ -83,15 +83,16 @@ test("knowledge stays dimmed until a database or vector store is ready", () => {
   assert.equal(withStore.find((item) => item.id === "knowledge:sql")?.state, "dimmed");
 });
 
-test("templates follow the services recommended for the business", () => {
-  const professional = templatesFor(workspace(), catalog).map((graph) => graph.id);
-  assert.deepEqual(professional, ["inbox-draft", "front-desk"]);
+test("templates stay empty for current recommendations and follow staged inbox/agents services", () => {
+  assert.deepEqual(templatesFor(workspace(), catalog), []);
+  assert.deepEqual(templatesFor(workspace({ businessType: "retail" }), catalog), []);
+  assert.deepEqual(templatesFor(workspace({ businessType: "hospitality" }), catalog), []);
+  assert.deepEqual(templatesFor(workspace({ mode: "custom" }), catalog), []);
   const retail = templatesFor(workspace({ businessType: "retail", services: ["rag", "inbox-triage"] }), catalog);
   assert.deepEqual(retail.map((graph) => graph.id), ["inbox-draft"]);
   const hospitality = templatesFor(workspace({ businessType: "hospitality", services: ["agentic-frontdesk"] }), catalog);
   assert.deepEqual(hospitality.map((graph) => graph.id), ["front-desk"]);
-  assert.deepEqual(templatesFor(workspace({ mode: "custom" }), catalog), []);
-  for (const graph of [...templatesFor(workspace(), catalog), ...hospitality, ...retail]) {
+  for (const graph of [...hospitality, ...retail]) {
     const parsed = parseAutomationGraph(graph, catalog);
     assert.equal(parsed.nodes.length > 0, true);
   }
@@ -164,7 +165,7 @@ test("graph validation rejects unknown tools and agents that point off the canva
 test("automations round-trip under .tfai/automations without secrets in the file name", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "tfai-auto-"));
   try {
-    const graph = templatesFor(workspace({ businessType: "retail" }), catalog)[0];
+    const graph = templatesFor(workspace({ businessType: "retail", services: ["inbox-triage"] }), catalog)[0];
     assert.ok(graph);
     const saved = await saveAutomation(cwd, catalog, graph);
     const file = path.join(cwd, ".tfai", "automations", `${saved.id}.json`);

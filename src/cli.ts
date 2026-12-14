@@ -1,23 +1,16 @@
 #!/usr/bin/env node
 import * as p from "@clack/prompts";
+import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import {
-  buildPalette,
-  connectAutomationProvider,
-  listAutomations,
-  parseAutomationGraph,
-  saveAutomation,
-  templatesFor,
-} from "./automation.js";
-import { dryRunGraph } from "./automation-run.js";
 import { loadCatalog } from "./catalog.js";
-import { inferencePublic, saveInferenceKeys } from "./inference.js";
 import { renderTestReport, runTests } from "./check.js";
 import { renderDashboard } from "./dashboard.js";
 import { renderDashboardHtml } from "./dashboard-html.js";
 import { loadDashboardSchema, saveStructuredDatabase } from "./db-config.js";
 import { askActiveStructured, runActiveStructured } from "./sql-search.js";
 import { UserError } from "./errors.js";
+import { GmailConnector } from "./gmail.js";
+import { isGmailView, renderGmailReport } from "./gmail-intelligence.js";
 import { serveAndOpenHtml } from "./open.js";
 import { renderCatalog, renderPlan, renderRefresh } from "./plan.js";
 import { renderHelp, usage as shortUsage } from "./help.js";
@@ -35,14 +28,6 @@ import {
 } from "./text-to-sql.js";
 import type { ProviderRefresh, RefreshReport } from "./types.js";
 import { runWizard } from "./wizard.js";
-import {
-  loadPaymentSnapshot,
-  loginPayment,
-  paymentApiBody,
-  paymentView,
-  pullPayments,
-  signOutPayment,
-} from "./payments.js";
 import { getActiveVectorStorePublicInfo, listRegisteredVectorStores } from "./vector-store-config.js";
 import { connectVectorStoreFromInput, disconnectVectorStore } from "./vector-store-connect.js";
 import { ingestDocumentsToActiveElasticsearch } from "./rag-ingest-es.js";
@@ -72,15 +57,11 @@ async function runDashboard(cwd: string): Promise<void> {
   const text = renderDashboard(workspace, catalog);
   const vectorStore = await getActiveVectorStorePublicInfo(cwd);
   const registeredStores = await listRegisteredVectorStores(cwd);
-  const paymentSnapshot = await loadPaymentSnapshot(cwd);
-  const savedAutomations = await listAutomations(cwd, catalog);
-  const inference = await inferencePublic(cwd);
-  const html = renderDashboardHtml(workspace, catalog, {
+  const dashboardOptions = {
     vectorStore,
     registeredStores,
-    paymentSnapshot,
-    automations: { graphs: savedAutomations, inference },
-  });
+  };
+  let html = renderDashboardHtml(workspace, catalog, dashboardOptions);
   const file = await saveDashboardHtml(cwd, html);
   const tty = Boolean(process.stdout.isTTY);
 
@@ -92,8 +73,13 @@ async function runDashboard(cwd: string): Promise<void> {
 
   p.intro("ToolFuse · dashboard");
   p.note(text, "Status board");
-  const { url, close } = await serveAndOpenHtml(html, {
+  const { url, close } = await serveAndOpenHtml(() => html, {
     openBrowser: true,
+    gmail: new GmailConnector(cwd, async (updated) => {
+      const next = renderDashboardHtml(updated, catalog, dashboardOptions);
+      await saveDashboardHtml(cwd, next);
+      html = next;
+    }),
     onAsk: async (question, askOptions) => {
       const result = await askQuestion({
         cwd,
@@ -153,49 +139,6 @@ async function runDashboard(cwd: string): Promise<void> {
         rows: result.rows,
       };
     },
-    onPaymentRead: async () => {
-      const current = await loadWorkspace(cwd);
-      if (!current) throw new UserError("No plan yet. Run tfai to create one.");
-      return paymentApiBody(paymentView(current, await loadPaymentSnapshot(cwd)));
-    },
-    onPaymentLogin: async (body) => paymentApiBody(await loginPayment({ cwd, catalog, body })),
-    onPaymentPull: async () => paymentApiBody(await pullPayments({ cwd })),
-    onPaymentLogout: async () => paymentApiBody(await signOutPayment(cwd)),
-    onAutomation: async (request) => {
-      if (request.op === "palette") {
-        const current = await loadWorkspace(cwd);
-        if (!current) throw new UserError("No plan yet. Run tfai to create one.");
-        return { items: buildPalette(catalog, current, { ragReady: true }) };
-      }
-      if (request.op === "list") {
-        const current = await loadWorkspace(cwd);
-        if (!current) throw new UserError("No plan yet. Run tfai to create one.");
-        return { graphs: await listAutomations(cwd, catalog), templates: templatesFor(current, catalog) };
-      }
-      if (request.op === "save") return saveAutomation(cwd, catalog, request.body);
-      if (request.op === "dry-run") {
-        const body = request.body;
-        const raw =
-          typeof body === "object" && body !== null && "graph" in body ? (body as { graph: unknown }).graph : body;
-        return dryRunGraph({
-          cwd,
-          catalog,
-          graph: parseAutomationGraph(raw, catalog),
-          knowledge: async (kind, question) => {
-            if (kind === "sql") {
-              const result = await askActiveStructured({ cwd, question });
-              return result.answer || result.sql;
-            }
-            const result = await askQuestion({ cwd, question });
-            return result.answer;
-          },
-        });
-      }
-      if (request.op === "connect") return connectAutomationProvider(cwd, catalog, request.body, { ragReady: true });
-      if (request.op === "inference-read") return inferencePublic(cwd);
-      if (request.op === "inference-save") return saveInferenceKeys(cwd, request.body);
-      throw new UserError("Unknown automation request.");
-    },
   });
   p.log.success(`Opened the local dashboard at ${url}`);
   p.log.message(`Also saved a copy at ${file}`);
@@ -222,7 +165,7 @@ async function runTest(cwd: string): Promise<void> {
   spin?.start("Checking tools on file");
   let report;
   try {
-    report = await runTests(workspace, catalog, {}, (done, total, label) => {
+    report = await runTests(workspace, catalog, { cwd }, (done, total, label) => {
       const message = `Checking ${label} (${done}/${total})`;
       if (spin) spin.message(message);
       else console.error(message);
@@ -519,18 +462,40 @@ async function runRefresh(cwd: string, providerId: string | undefined): Promise<
   }
 }
 
+async function runGmail(cwd: string, args: string[], watch: boolean): Promise<void> {
+  const view = args[0] ?? "";
+  if (!isGmailView(view) || args.length !== 1 || (watch && view === "triage")) {
+    throw new UserError("Try tfai gmail triage, tfai gmail digest [--watch], or tfai gmail radar [--watch].");
+  }
+  const gmail = new GmailConnector(cwd);
+  const minutes = view === "digest" ? 1440 : 30;
+  if (watch) console.error(`Refreshing every ${minutes === 1440 ? "24 hours" : "30 minutes"}. Press Ctrl+C to stop.`);
+  do {
+    const start = Date.now();
+    const report = await gmail.report(view, start);
+    if (watch) console.log(new Date(start).toLocaleString());
+    console.log(renderGmailReport(report));
+    if (watch) await delay(Math.max(0, start + minutes * 60_000 - Date.now()));
+  } while (watch);
+}
+
 async function main(): Promise<void> {
   let positionals: string[] = [];
   let help = false;
+  let watch = false;
   try {
     const parsed = parseArgs({
       args: process.argv.slice(2),
-      options: { help: { type: "boolean", short: "h", default: false } },
+      options: {
+        help: { type: "boolean", short: "h", default: false },
+        watch: { type: "boolean", default: false },
+      },
       allowPositionals: true,
       strict: true,
     });
     positionals = parsed.positionals;
     help = parsed.values.help;
+    watch = parsed.values.watch;
   } catch (err) {
     console.error(err instanceof Error ? err.message : "Invalid arguments.");
     console.error();
@@ -552,6 +517,11 @@ async function main(): Promise<void> {
   const command = positionals[0] ?? "onboard";
   const cwd = process.cwd();
   try {
+    if (command === "gmail") {
+      await runGmail(cwd, positionals.slice(1), watch);
+      return;
+    }
+    if (watch) throw new UserError("--watch is only available for tfai gmail digest and tfai gmail radar.");
     if (command === "onboard") {
       if (positionals.length > 1) throw new UserError("tfai does not take arguments. Run tfai by itself to start.");
       await runWizard(cwd);

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { findProvider, findService } from "./catalog.js";
 import { openStructuredDatabase } from "./db-registry.js";
 import { UserError } from "./errors.js";
+import { checkGmail } from "./gmail.js";
 import { isLocalNoKeyProvider, providerRequiresCloudCredential, serviceGap } from "./plan.js";
 import { containsSecretLike } from "./redact.js";
 import { line } from "./text.js";
@@ -23,6 +24,7 @@ export type HttpResponse = {
 };
 
 export type CheckDeps = {
+  cwd?: string;
   fetch?: (url: string, init?: RequestInit) => Promise<HttpResponse>;
   now?: () => Date;
   readFile?: (path: string) => Promise<string>;
@@ -135,6 +137,20 @@ async function checkReadyConnector(
     };
   }
 
+  if (connector.providerId === "gmail") {
+    try {
+      await checkGmail(deps.cwd ?? process.cwd(), fields, deps.fetch);
+      return {
+        providerId: "gmail", label, outcome: "pass", summary: "Works",
+        detail: "Gmail confirmed read-only access. No messages were fetched.",
+      };
+    } catch (error) {
+      return {
+        providerId: "gmail", label, outcome: "fail", summary: "Gmail unavailable",
+        detail: safeConnectorDetail(error, "Reconnect Gmail from the dashboard."),
+      };
+    }
+  }
   if (provider.auth.type === "oauth") {
     return {
       providerId: connector.providerId,
@@ -791,8 +807,10 @@ async function checkConnector(
       providerId: connector.providerId,
       label,
       outcome: "pending",
-      summary: "Sign-in later",
-      detail: "This tool still needs browser sign-in before it can be checked.",
+      summary: connector.providerId === "gmail" ? "Sign-in needed" : "Sign-in later",
+      detail: connector.providerId === "gmail"
+        ? "Set up Gmail in the wizard or dashboard, then run tfai test again."
+        : "This tool still needs browser sign-in before it can be checked.",
       checkedAt,
     };
   }

@@ -26,7 +26,8 @@ export function renderHelp(): string {
 
   sections.push(`ToolFuse — help
 
-Ramp AI onto the software a small business already runs.
+Local-first data management and analytics: ETL loading, database configuration,
+query workspace, and RAG (Ask documents) — the retained showcase feature.
 Written for a non-technical owner: what each command does, when to use it, and what to expect.
 Run any of these to see this guide again: tfai help · tfai --help · tfai -h
 `);
@@ -39,6 +40,9 @@ Run any of these to see this guide again: tfai help · tfai --help · tfai -h
         tldrLine("tfai onboard", "Same as tfai"),
         tldrLine("tfai plan", "Status of tools and AI"),
         tldrLine("tfai dashboard", "Terminal + local browser board"),
+        tldrLine("tfai gmail triage", "Group inbox threads by intent"),
+        tldrLine("tfai gmail digest", "Last 24 hours, actions and deadlines"),
+        tldrLine("tfai gmail radar", "Find quiet threads and open questions"),
         tldrLine("tfai test", "Check that keys on file work"),
         tldrLine("tfai catalog", "List known tools and services"),
         tldrLine("tfai catalog refresh", "Re-check public provider docs"),
@@ -80,8 +84,9 @@ Nothing is changed on disk when you ask for help.`,
         "tfai",
         `Starts the guided setup (same as "tfai onboard").
 Asks what kind of business this is, which database and tools you use,
-and which AI services to stage. Keys you paste stay on this machine in
-.tfai/workspace.json. Nothing goes live until a later apply step.
+and which AI services to stage (RAG). Keys you paste stay on this machine
+in .tfai/workspace.json. The wizard is for data, queries, and RAG — it
+does not offer Gmail, inbox, or front-desk agent setup.
 Use this the first time, or when you want to change the stack.
 Needs an interactive terminal.`,
       ) +
@@ -104,14 +109,13 @@ Requires a workspace from "tfai" first.`,
       ) +
         cmd(
           "tfai dashboard",
-          `Shows the same bundle status (RAG, Agents, Inbox) in the terminal, then
-opens a local browser page on this computer at http://127.0.0.1:… and
-saves a copy as .tfai/dashboard.html. Nothing is published to the internet.
-Payment analytics sits above the ETL workspace: sign in to Stripe, Square,
-or Shopify on that page, or stay signed in when the wizard already saved
-that key. Figures come from payments pulled onto this machine.
-Automations is its own tab. This beta only looks things up: ask your records
-or ask your tables. It does not send mail, place a call, or charge a card.
+          `Shows RAG bundle status in the terminal, then opens a local browser
+page on this computer at http://127.0.0.1:… and saves a copy as
+.tfai/dashboard.html. Nothing is published to the internet.
+The Overview page is the product surface: ETL loading (connect a vector store
+and ingest documents), database configuration, and the query workspace.
+Ask documents (RAG) is the retained showcase — use query workspace → Ask
+documents. Ask database and Run SELECT share that same query workspace.
 Leave the terminal open while you look; press Ctrl+C to stop the local page.
 Requires a workspace from "tfai" first.`,
         ) +
@@ -129,11 +133,24 @@ Requires a workspace from "tfai" first.`,
 
   sections.push(
     block(
+      "Gmail reports (read-only)",
+      cmd("tfai gmail triage", "Tag inbox messages locally and show one summary per conversation. No Gmail labels change.") +
+        cmd("tfai gmail digest [--watch]", "Group the last 24 hours of incoming mail by project or contact. With --watch, repeat every 24 hours.") +
+        cmd("tfai gmail radar [--watch]", `Review 30 days of conversations for unanswered requests and 48 hours of silence after you wrote.
+Reply suggestions stay local. With --watch, repeat every 30 minutes. Ctrl+C stops either watch.
+Gmail CLI reports need a workspace with a Gmail connector already on file.
+Reports use local rules, not cloud AI.`),
+    ),
+  );
+
+  sections.push(
+    block(
       "Catalog",
       cmd(
         "tfai catalog",
         `Lists the databases, business software, and AI services ToolFuse knows
-about — the menu the wizard offers. Read-only; does not need a workspace.`,
+about. The setup wizard offers database and data/RAG tools from this menu
+(not inbox, agent, or payment-analytics surfaces). Read-only; does not need a workspace.`,
       ) +
         cmd(
           "tfai catalog refresh",
@@ -152,10 +169,13 @@ Merges that one result into the existing report and leaves the others alone.`,
 
   sections.push(
     block(
-      "Local Q&A (RAG)",
-      `All "tfai rag …" commands talk to Ollama on this machine only after models
-are pulled. The index lives under .tfai/rag/. First-time model downloads need
-network; after that, ask/demo can run offline.
+      "Local Q&A (RAG) — showcase",
+      `Ask documents is ToolFuse's retained showcase. CLI "tfai rag …" commands and
+the dashboard query workspace share the same local index under .tfai/rag/
+(or a connected vector store via ETL). All talk to Ollama on this machine
+after models are pulled. First-time model downloads need network; after that,
+ask/demo can run offline. Prefer the dashboard query workspace for day-to-day
+asks; use the CLI for scripts and the sample demo.
 
 ` +
         cmd(
@@ -169,19 +189,22 @@ and an interactive terminal. Press Ctrl+C to stop.`,
 Default without flags: sample markdown/text under samples/rag.
 Optional path: a folder of .md/.txt files, or (with --source sqlite) a .db file.
 Chunks text, embeds with nomic-embed-text via Ollama, writes .tfai/rag/index.json
-including raw chunk text beside vectors.`,
+including raw chunk text beside vectors. The dashboard ETL loading workspace
+can also ingest into a connected remote vector store.`,
         ) +
         cmd(
           "tfai rag ask \"…\"",
           `Asks one question using the local index and llama3.2:3b via Ollama.
 Retrieves the closest passages, then answers only from that context.
-Needs a prior ingest and Ollama running with the chat and embed models pulled.`,
+Needs a prior ingest and Ollama running with the chat and embed models pulled.
+Same capability as query workspace → Ask documents on the dashboard.`,
         ) +
         cmd(
           "tfai rag demo",
-          `One-shot demo: ingest a sample source, then ask a sample question.
+          `One-shot showcase demo: ingest a sample source, then ask a sample question.
 Use --source to choose sample files vs the shoe-company SQLite database
-(see flags below). Good first run after "ollama pull".`,
+(see flags below). Good first run after "ollama pull". Then open the dashboard
+query workspace to keep asking.`,
         ),
     ),
   );
@@ -275,15 +298,18 @@ Example: npm run tfai -- plan`,
 export function usage(): string {
   return `ToolFuse
 
-Ramp AI onto the software a small business already runs.
+Data management and analytics — ETL, database config, query, and RAG (Ask documents showcase).
 
 Quick commands
   tfai                 Start or update your plan
   tfai plan            Show what is connected and what is waiting
-  tfai dashboard       Terminal + local browser status board
+  tfai dashboard       Terminal + local browser (query workspace · Ask documents)
+  tfai gmail triage    Sort inbox conversations by intent
+  tfai gmail digest    Brief for the last 24 hours
+  tfai gmail radar     Follow-ups and local reply suggestions
   tfai test            Check that keys on file actually work
   tfai catalog         List databases, software, and services
-  tfai rag demo        Local Q&A demo (needs Ollama)
+  tfai rag demo        Showcase local Q&A demo (needs Ollama)
   tfai sql schema      Show SQLite tables on your plan
   tfai sql ask "…"     Natural language → SQL → rows
   tfai help            Full guide for every command and flag

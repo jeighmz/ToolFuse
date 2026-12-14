@@ -1,18 +1,7 @@
-import { buildPalette, templatesFor } from "./automation.js";
-import type { AutomationGraph } from "./automation.js";
-import { automationClientScript, automationStyles, renderAutomationsSection } from "./automation-view.js";
-import type { InferencePublic } from "./inference.js";
 import { businessLabel } from "./recommendations.js";
 import type { BundleView } from "./dashboard.js";
 import type { Catalog, Workspace } from "./types.js";
 import { assessDashboard } from "./dashboard.js";
-import {
-  PAYMENT_PROVIDERS,
-  ZERO_DECIMAL_CURRENCIES,
-  formatMoney,
-  paymentView,
-} from "./payments.js";
-import type { PaymentAnalytics, PaymentDashboardState, PaymentRecord, PaymentSnapshot } from "./payments.js";
 import {
   activeStructuredConnector,
   DATABASE_FORM_PROVIDERS,
@@ -74,152 +63,7 @@ export type DashboardHtmlOptions = {
   vectorStore?: VectorStorePublicInfo | null;
   /** Registered stores for the query-workspace RAG selector (local + configured remotes). */
   registeredStores?: VectorStorePublicInfo[] | null;
-  /** Pulled payment snapshot. A ready Stripe, Square, or Shopify connector signs the page in. */
-  paymentSnapshot?: PaymentSnapshot | null;
-  /** Saved canvases and which fast/frontier model keys are on file. Keys themselves stay out of the page. */
-  automations?: {
-    graphs?: AutomationGraph[];
-    inference?: InferencePublic;
-  };
 };
-
-function paymentStatusLabel(status: PaymentRecord["status"]): string {
-  if (status === "succeeded") return "Paid";
-  if (status === "pending") return "Pending";
-  if (status === "failed") return "Failed";
-  return "Refunded";
-}
-
-function formatPaymentWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).format(date);
-}
-
-function renderPaymentBars(analytics: PaymentAnalytics): string {
-  const max = analytics.days.reduce((highest, day) => Math.max(highest, day.amountMinor), 0);
-  return analytics.days
-    .map((day) => {
-      const empty = day.amountMinor <= 0 || max <= 0;
-      const height = empty ? 0 : Math.max(8, Math.round((day.amountMinor / max) * 100));
-      const title = `${day.date} ${formatMoney(Math.max(0, day.amountMinor), analytics.currency)}`;
-      return `<div class="pay-bar${empty ? " is-empty" : ""}" data-day="${escapeHtml(day.date)}" title="${escapeHtml(title)}"><span style="height:${height}%"></span></div>`;
-    })
-    .join("");
-}
-
-function renderPaymentRows(analytics: PaymentAnalytics): string {
-  return analytics.recent
-    .map(
-      (row) => `<tr data-payment-id="${escapeHtml(row.id)}">
-        <td>${escapeHtml(formatPaymentWhen(row.createdAt))}</td>
-        <td>${escapeHtml(row.description)}</td>
-        <td>${escapeHtml(paymentStatusLabel(row.status))}</td>
-        <td class="num">${escapeHtml(formatMoney(row.amountMinor, row.currency))}</td>
-      </tr>`,
-    )
-    .join("");
-}
-
-function renderPaymentsSection(state: PaymentDashboardState): string {
-  const loggedIn = state.session.loggedIn;
-  const analytics = state.analytics;
-  const providerLabel = state.session.label ?? "Stripe";
-  const account = state.session.accountLabel || state.session.label || "Payment processor";
-  const pill = loggedIn ? providerLabel : "Signed out";
-  const providerOptions = PAYMENT_PROVIDERS.map(
-    (provider) => `<option value="${provider.id}"${provider.id === "stripe" ? " selected" : ""}>${provider.label}</option>`,
-  ).join("");
-  const emptyCopy = `${providerLabel} is on this plan. Pull payments to see volume, refunds, and the latest charges.`;
-  const figures = analytics
-    ? `<p class="pay-volume-label">Net volume</p>
-    <p id="payments-net" class="pay-volume" data-net-minor="${analytics.netMinor}">${escapeHtml(formatMoney(analytics.netMinor, analytics.currency))}</p>
-    <p id="payments-window" class="pay-window">${escapeHtml(analytics.windowNote)}</p>
-    <div class="pay-stats">
-      <div class="pay-stat"><span>Gross</span><b id="payments-gross">${escapeHtml(formatMoney(analytics.grossMinor, analytics.currency))}</b></div>
-      <div class="pay-stat"><span>Refunded</span><b id="payments-refunded">${escapeHtml(formatMoney(analytics.refundedMinor, analytics.currency))}</b></div>
-      <div class="pay-stat"><span>Average charge</span><b id="payments-average">${escapeHtml(formatMoney(analytics.averageMinor, analytics.currency))}</b></div>
-      <div class="pay-stat"><span>Payments</span><b id="payments-count">${analytics.count}</b></div>
-    </div>
-    <div id="payments-bars" class="pay-bars" aria-label="Daily net volume">${renderPaymentBars(analytics)}</div>
-    <table class="pay-table" id="payments-recent">
-      <thead><tr><th>When</th><th>What</th><th>Status</th><th class="num">Amount</th></tr></thead>
-      <tbody id="payments-recent-body">${renderPaymentRows(analytics)}</tbody>
-    </table>
-    <p id="payments-none" class="pay-none"${analytics.count === 0 ? "" : " hidden"}>No payments in this pull.</p>`
-    : `<p class="pay-volume-label">Net volume</p>
-    <p id="payments-net" class="pay-volume" data-net-minor=""></p>
-    <p id="payments-window" class="pay-window"></p>
-    <div class="pay-stats">
-      <div class="pay-stat"><span>Gross</span><b id="payments-gross"></b></div>
-      <div class="pay-stat"><span>Refunded</span><b id="payments-refunded"></b></div>
-      <div class="pay-stat"><span>Average charge</span><b id="payments-average"></b></div>
-      <div class="pay-stat"><span>Payments</span><b id="payments-count"></b></div>
-    </div>
-    <div id="payments-bars" class="pay-bars" aria-label="Daily net volume"></div>
-    <table class="pay-table" id="payments-recent">
-      <thead><tr><th>When</th><th>What</th><th>Status</th><th class="num">Amount</th></tr></thead>
-      <tbody id="payments-recent-body"></tbody>
-    </table>
-    <p id="payments-none" class="pay-none" hidden>No payments in this pull.</p>`;
-
-  return `<header class="section-head payments-section-head" data-row="payments-title">
-  <div>
-    <p class="eyebrow">Payment analytics</p>
-    <h2>Volume from the processor on file</h2>
-    <p class="section-deck">Sign in to Stripe, Square, or Shopify. A key saved by the setup wizard starts you signed in. Totals come from payments pulled onto this machine.</p>
-  </div>
-  <p class="gloss"><span class="pill" id="payments-session-pill">${escapeHtml(pill)}</span></p>
-</header>
-<div class="payments-shell" data-row="payments-workspace" data-logged-in="${loggedIn ? "true" : "false"}" data-autopull="${state.autopull ? "true" : "false"}">
-  <section id="payments-login" data-panel="payments-login" aria-label="Payment processor sign in"${loggedIn ? " hidden" : ""}>
-    <h3 class="pay-card-title">Sign in</h3>
-    <p class="pay-hint">Paste the key from your processor. It is saved with the plan on this computer and is not shown again. If setup already stored Stripe, Square, or Shopify, this workspace opens signed in.</p>
-    <form id="payments-login-form" class="pay-form" action="/api/payments/login" method="post">
-      <label class="rag-label" for="payments-provider">Processor</label>
-      <select id="payments-provider" name="providerId">${providerOptions}</select>
-      <div class="pay-fields" data-provider-fields="stripe">
-        <label class="rag-label" for="payments-stripe-key">Restricted API key</label>
-        <input id="payments-stripe-key" name="secretKey" type="password" autocomplete="off" spellcheck="false" placeholder="rk_ or sk_" />
-      </div>
-      <div class="pay-fields" data-provider-fields="square" hidden>
-        <label class="rag-label" for="payments-square-token">Access token</label>
-        <input id="payments-square-token" name="accessToken" type="password" autocomplete="off" spellcheck="false" placeholder="Square access token" />
-      </div>
-      <div class="pay-fields" data-provider-fields="shopify" hidden>
-        <label class="rag-label" for="payments-shopify-domain">Shop domain</label>
-        <input id="payments-shopify-domain" name="shopDomain" type="text" autocomplete="off" spellcheck="false" placeholder="northside.myshopify.com" />
-        <label class="rag-label" for="payments-shopify-token">Admin API access token</label>
-        <input id="payments-shopify-token" name="adminAccessToken" type="password" autocomplete="off" spellcheck="false" placeholder="shpat_" />
-      </div>
-      <div class="pay-actions">
-        <button type="submit" id="payments-login-submit">Sign in</button>
-      </div>
-    </form>
-    <p id="payments-login-status" class="pay-status" role="status" hidden></p>
-  </section>
-  <section id="payments-analytics" data-panel="payments-analytics" aria-label="Payment analytics"${loggedIn ? "" : " hidden"}>
-    <div class="pay-toolbar">
-      <p id="payments-account" class="pay-account">${loggedIn ? escapeHtml(account) : ""}</p>
-      <div class="pay-actions">
-        <button type="button" id="payments-pull">Pull latest</button>
-        <button type="button" id="payments-signout" class="ghost" title="Close analytics on this page. The key stays on the plan.">Sign out</button>
-      </div>
-    </div>
-    <p id="payments-empty" class="pay-empty"${loggedIn && !analytics ? "" : " hidden"}>${escapeHtml(loggedIn ? emptyCopy : "")}</p>
-    <div id="payments-figures"${analytics ? "" : " hidden"}>
-      ${figures}
-    </div>
-    <p id="payments-work-status" class="pay-status" role="status" hidden></p>
-  </section>
-</div>`;
-}
 
 function loadSchemaForDashboard(sqlitePath: string | null, provided?: SchemaSnapshot | null): SchemaSnapshot | null {
   if (provided !== undefined) return provided;
@@ -300,7 +144,6 @@ export function renderDashboardHtml(
       : [localVectorStoreInfo(vectorStore.kind === "local")].concat(
           vectorStore.kind !== "local" ? [{ ...vectorStore, active: true }] : [],
         );
-  const payments = paymentView(workspace, options.paymentSnapshot ?? null);
   const vectorStorePill =
     vectorStore.kind === "local" ? "Local index" : vectorStore.label;
   const selectedQueryStore =
@@ -533,11 +376,11 @@ export function renderDashboardHtml(
   </dl>
 </section>`;
 
-  const ragAskCard = `<article class="sql-card rag-card query-cell" data-panel="rag" data-kind="unstructured" aria-label="Ask RAG" data-vector-store-kind="${escapeHtml(vectorStore.kind)}">
+  const ragAskCard = `<article class="sql-card rag-card query-cell" data-panel="rag" data-kind="unstructured" aria-label="Ask documents" data-showcase="rag" data-vector-store-kind="${escapeHtml(vectorStore.kind)}">
   <header class="entry-head compact">
     <div>
-      <p class="service-id">RAG <span class="kind-tag" data-kind-tag="unstructured">unstructured</span></p>
-      <h3>Ask index</h3>
+      <p class="service-id">RAG <span class="kind-tag" data-kind-tag="unstructured">unstructured</span> <span class="kind-tag" data-showcase-tag="rag">showcase</span></p>
+      <h3>Ask documents</h3>
     </div>
     <p class="gloss"><span class="pill" id="rag-store-pill">${escapeHtml(vectorStorePill)}</span></p>
   </header>
@@ -606,13 +449,6 @@ export function renderDashboardHtml(
     <div id="raw-sql-results" class="sql-results" role="status" aria-live="polite" hidden data-error-display="raw-sql"></div>
   </section>
 </article>`;
-
-  const automationsSection = renderAutomationsSection({
-    items: buildPalette(catalog, workspace, { ragReady: true }),
-    templates: templatesFor(workspace, catalog),
-    graphs: options.automations?.graphs ?? [],
-    inference: options.automations?.inference ?? { fast: false, frontier: false },
-  });
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1027,6 +863,11 @@ export function renderDashboardHtml(
       background: rgba(255, 153, 0, 0.12);
       color: #ffb84d;
     }
+    .kind-tag[data-showcase-tag="rag"] {
+      border-color: rgba(63, 173, 39, 0.55);
+      background: rgba(63, 173, 39, 0.18);
+      color: #9aecc0;
+    }
     .rag-card { border-top-color: #3fad27; }
     .rag-panel { margin-top: 0; }
     .sql-schema-compact .sql-schema-list {
@@ -1048,177 +889,6 @@ export function renderDashboardHtml(
       border-radius: 2px;
       padding: 0.12rem 0.4rem;
       word-break: break-all;
-    }
-    .payments-section-head {
-      border-bottom-color: rgba(255, 153, 0, 0.35);
-    }
-    .payments-shell {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      border-top: 3px solid var(--orange);
-      padding: 0.95rem 1rem 1.1rem;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
-    }
-    .payments-shell [hidden] { display: none; }
-    .pay-card-title {
-      margin: 0 0 0.35rem;
-      font-size: 0.95rem;
-      font-weight: 700;
-    }
-    .pay-hint, .pay-window, .pay-empty, .pay-none {
-      margin: 0 0 0.75rem;
-      max-width: 68ch;
-      color: var(--muted);
-      font-size: 0.84rem;
-      line-height: 1.45;
-    }
-    .pay-form, .pay-fields { display: grid; gap: 0.45rem; }
-    .pay-fields { margin-top: 0.55rem; }
-    .pay-form select, .pay-form input {
-      width: 100%;
-      max-width: 28rem;
-      padding: 0.45rem 0.55rem;
-      border: 1px solid var(--border);
-      border-radius: 2px;
-      background: var(--bg);
-      color: var(--text);
-      font: inherit;
-      font-size: 0.85rem;
-    }
-    .pay-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 0.85rem;
-    }
-    .pay-account {
-      margin: 0;
-      font-weight: 700;
-    }
-    .pay-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
-    #payments-login-submit, #payments-pull {
-      margin: 0;
-      padding: 0.45rem 0.8rem;
-      border: 1px solid var(--border);
-      border-radius: 2px;
-      background: var(--bg-elevated);
-      color: var(--text);
-      font: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    #payments-login-submit:hover, #payments-pull:hover {
-      border-color: var(--orange);
-      color: var(--orange);
-    }
-    #payments-login-submit:disabled, #payments-pull:disabled, #payments-signout:disabled {
-      opacity: 0.55;
-      cursor: wait;
-    }
-    #payments-signout.ghost {
-      margin: 0;
-      padding: 0.45rem 0.8rem;
-      border: 1px solid transparent;
-      border-radius: 2px;
-      background: transparent;
-      color: var(--muted);
-      font: inherit;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    .pay-volume-label {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-    .pay-volume {
-      margin: 0.2rem 0 0.35rem;
-      font-size: clamp(2.2rem, 4vw, 3.25rem);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.03em;
-      line-height: 1;
-      color: var(--orange);
-    }
-    .pay-stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.75rem;
-      margin-top: 0.85rem;
-    }
-    .pay-stat span {
-      display: block;
-      color: var(--muted);
-      font-size: 0.78rem;
-    }
-    .pay-stat b {
-      display: block;
-      margin-top: 0.15rem;
-      font-size: 1.05rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .pay-bars {
-      display: grid;
-      grid-template-columns: repeat(14, minmax(0, 1fr));
-      gap: 0.35rem;
-      align-items: end;
-      height: 7.5rem;
-      margin: 1rem 0 0.2rem;
-    }
-    .pay-bar { display: flex; align-items: flex-end; height: 100%; }
-    .pay-bar span {
-      display: block;
-      width: 100%;
-      height: 0;
-      background: var(--orange);
-      border-radius: 2px 2px 0 0;
-    }
-    .pay-bar.is-empty span {
-      height: 2px;
-      background: var(--border);
-    }
-    .pay-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 0.85rem;
-      font-size: 0.86rem;
-    }
-    .pay-table th {
-      text-align: left;
-      color: var(--muted);
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 0.4rem 0.35rem;
-      border-bottom: 1px solid var(--border);
-    }
-    .pay-table td {
-      padding: 0.45rem 0.35rem;
-      border-bottom: 1px solid var(--border-soft);
-      vertical-align: baseline;
-    }
-    .pay-table td.num, .pay-table th.num {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    .pay-status {
-      margin: 0.75rem 0 0;
-      padding: 0.45rem 0.55rem;
-      border-radius: 2px;
-      border: 1px solid var(--border-soft);
-      background: var(--bg);
-      color: var(--muted);
-      font-size: 0.78rem;
-    }
-    .pay-status.is-error { border-left: 3px solid var(--danger); color: var(--text); }
-    .pay-status.is-ok { border-left: 3px solid #3fad27; color: var(--text); }
-    .etl-section-head {
-      border-bottom-color: rgba(255, 153, 0, 0.35);
     }
     .database-section-head {
       border-bottom-color: rgba(255, 184, 77, 0.35);
@@ -1837,35 +1507,12 @@ export function renderDashboardHtml(
     @media (max-width: 800px) {
       .metrics { grid-template-columns: 1fr; }
       .apparatus { grid-template-columns: 1fr; }
-      .pay-stats { grid-template-columns: 1fr 1fr; }
-      .pay-form select, .pay-form input { max-width: none; }
-    }
-    .dash-tabs {
-      display: flex;
-      gap: 0.4rem;
-      margin: 0 0 1.25rem;
-    }
-    .dash-tabs button {
-      margin: 0;
-      padding: 0.4rem 0.85rem;
-      border: 1px solid var(--border);
-      border-radius: 2px;
-      background: var(--bg-panel);
-      color: var(--muted);
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .dash-tabs button[aria-selected="true"] {
-      border-color: var(--orange);
-      color: var(--text);
     }
     @media (max-width: 560px) {
       .console { padding: 0 0.9rem 2.5rem; }
       .topbar { margin: 0 -0.9rem 1.15rem; padding: 0.7rem 0.9rem; }
       .entry-head { flex-direction: column; align-items: flex-start; }
     }
-    ${automationStyles()}
   </style>
 </head>
 <body>
@@ -1883,11 +1530,6 @@ export function renderDashboardHtml(
       <h1>${escapeHtml(workspace.name)}</h1>
       <p class="deck">${escapeHtml(businessLabel(workspace.businessType))}. Check your connections and ask questions about your records and tables. This dashboard runs locally.</p>
     </header>
-    <nav class="dash-tabs" aria-label="Dashboard sections">
-      <button type="button" data-dash-tab="overview" aria-selected="true">Overview</button>
-      <button type="button" data-dash-tab="automations" aria-selected="false">Automations</button>
-    </nav>
-    <div data-tab-panel="overview">
     <section class="dash-section monitoring-section" data-section="monitoring" aria-label="Monitoring">
       ${monitoringSectionHead}
       <section class="metrics" aria-label="Summary metrics">
@@ -1908,11 +1550,7 @@ export function renderDashboardHtml(
         ${entries}
       </section>
     </section>
-    <hr class="section-break" data-section-break="monitoring-payments" aria-hidden="true" />
-    <section class="dash-section payments-section" data-section="payments" aria-label="Payment analytics workspace">
-      ${renderPaymentsSection(payments)}
-    </section>
-    <hr class="section-break" data-section-break="payments-etl" aria-hidden="true" />
+    <hr class="section-break" data-section-break="monitoring-etl" aria-hidden="true" />
     <section class="dash-section etl-section" data-section="etl" aria-label="ETL loading workspace">
       ${etlSectionHead}
       <div class="etl-workspace-shell" data-row="etl-workspace">
@@ -1939,35 +1577,11 @@ export function renderDashboardHtml(
         </div>
       </div>
     </section>
-    </div>
-    <div data-tab-panel="automations" hidden>
-    <section class="dash-section automations-section" data-section="automations" aria-label="Automations">
-      ${automationsSection}
-    </section>
-    </div>
     <footer class="colophon">
       <span>Generated ${escapeHtml(when)}</span>
       <span>Next, run <code>tfai test</code> to confirm the keys on file.</span>
     </footer>
   </main>
-  <script>
-    (function () {
-      var tabButtons = document.querySelectorAll("[data-dash-tab]");
-      function showTab(name) {
-        document.querySelectorAll("[data-tab-panel]").forEach(function (panel) {
-          panel.hidden = panel.getAttribute("data-tab-panel") !== name;
-        });
-        tabButtons.forEach(function (button) {
-          button.setAttribute("aria-selected", button.getAttribute("data-dash-tab") === name ? "true" : "false");
-        });
-      }
-      tabButtons.forEach(function (button) {
-        button.addEventListener("click", function () {
-          showTab(button.getAttribute("data-dash-tab"));
-        });
-      });
-    })();
-  </script>
   <script>
     (function () {
       function paintSqlTable(container, columns, rows) {
@@ -2762,242 +2376,7 @@ export function renderDashboardHtml(
         });
       }
 
-      var paymentZeroDecimal = ${JSON.stringify(ZERO_DECIMAL_CURRENCIES)};
-      var paymentShell = document.querySelector(".payments-shell");
-      function paymentExponent(currency) {
-        var code = String(currency || "usd").toLowerCase();
-        return paymentZeroDecimal.indexOf(code) >= 0 ? 0 : 2;
-      }
-      function paymentMoney(minor, currency, exponent) {
-        var exp = typeof exponent === "number" ? exponent : paymentExponent(currency);
-        var major = Number(minor || 0) / Math.pow(10, exp);
-        var code = String(currency || "usd").toUpperCase();
-        try {
-          return new Intl.NumberFormat("en-US", { style: "currency", currency: code }).format(major);
-        } catch (err) {
-          return major.toFixed(exp) + " " + code;
-        }
-      }
-      function paymentStatusText(status) {
-        if (status === "succeeded") return "Paid";
-        if (status === "pending") return "Pending";
-        if (status === "failed") return "Failed";
-        return "Refunded";
-      }
-      function paymentWhen(iso) {
-        var date = new Date(iso);
-        if (Number.isNaN(date.getTime())) return String(iso || "");
-        return new Intl.DateTimeFormat("en-US", {
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          timeZone: "UTC",
-        }).format(date);
-      }
-      function setPayStatus(node, message, ok) {
-        if (!node) return;
-        node.hidden = !message;
-        node.classList.toggle("is-error", Boolean(message) && ok === false);
-        node.classList.toggle("is-ok", Boolean(message) && ok === true);
-        node.textContent = message || "";
-      }
-      function showPaymentProvider(id) {
-        var blocks = document.querySelectorAll("[data-provider-fields]");
-        blocks.forEach(function (node) {
-          node.hidden = node.getAttribute("data-provider-fields") !== id;
-        });
-      }
-      function paintPayments(session, analytics) {
-        var loggedIn = Boolean(session && session.loggedIn);
-        var login = document.getElementById("payments-login");
-        var board = document.getElementById("payments-analytics");
-        var pill = document.getElementById("payments-session-pill");
-        var account = document.getElementById("payments-account");
-        var empty = document.getElementById("payments-empty");
-        var figures = document.getElementById("payments-figures");
-        if (paymentShell) {
-          paymentShell.setAttribute("data-logged-in", loggedIn ? "true" : "false");
-          paymentShell.setAttribute("data-autopull", "false");
-        }
-        if (login) login.hidden = loggedIn;
-        if (board) board.hidden = !loggedIn;
-        if (pill) pill.textContent = loggedIn && session.label ? String(session.label) : "Signed out";
-        if (account) {
-          account.textContent = loggedIn
-            ? String((session && (session.accountLabel || session.label)) || "Payment processor")
-            : "";
-        }
-        if (!loggedIn || !analytics) {
-          if (empty) {
-            empty.hidden = !loggedIn;
-            var label = session && session.label ? String(session.label) : "This processor";
-            empty.textContent = label + " is on this plan. Pull payments to see volume, refunds, and the latest charges.";
-          }
-          if (figures) figures.hidden = true;
-          return;
-        }
-        if (empty) empty.hidden = true;
-        if (figures) figures.hidden = false;
-        var net = document.getElementById("payments-net");
-        var windowNote = document.getElementById("payments-window");
-        var gross = document.getElementById("payments-gross");
-        var refunded = document.getElementById("payments-refunded");
-        var average = document.getElementById("payments-average");
-        var count = document.getElementById("payments-count");
-        var currency = String(analytics.currency || "usd");
-        if (net) {
-          net.textContent = paymentMoney(analytics.netMinor, currency, analytics.currencyExponent);
-          net.setAttribute("data-net-minor", String(analytics.netMinor));
-        }
-        if (windowNote) windowNote.textContent = String(analytics.windowNote || "");
-        if (gross) gross.textContent = paymentMoney(analytics.grossMinor, currency, analytics.currencyExponent);
-        if (refunded) refunded.textContent = paymentMoney(analytics.refundedMinor, currency, analytics.currencyExponent);
-        if (average) average.textContent = paymentMoney(analytics.averageMinor, currency, analytics.currencyExponent);
-        if (count) count.textContent = String(analytics.count);
-        var bars = document.getElementById("payments-bars");
-        if (bars) {
-          bars.textContent = "";
-          var days = Array.isArray(analytics.days) ? analytics.days : [];
-          var max = 0;
-          days.forEach(function (day) { max = Math.max(max, Number(day.amountMinor) || 0); });
-          days.forEach(function (day) {
-            var amount = Number(day.amountMinor) || 0;
-            var emptyBar = amount <= 0 || max <= 0;
-            var height = emptyBar ? 0 : Math.max(8, Math.round((amount / max) * 100));
-            var bar = document.createElement("div");
-            bar.className = "pay-bar" + (emptyBar ? " is-empty" : "");
-            bar.setAttribute("data-day", String(day.date || ""));
-            bar.title = String(day.date || "") + " " + paymentMoney(Math.max(0, amount), currency, analytics.currencyExponent);
-            var span = document.createElement("span");
-            span.style.height = height + "%";
-            bar.appendChild(span);
-            bars.appendChild(bar);
-          });
-        }
-        var body = document.getElementById("payments-recent-body");
-        var none = document.getElementById("payments-none");
-        if (body) {
-          body.textContent = "";
-          var recent = Array.isArray(analytics.recent) ? analytics.recent : [];
-          recent.forEach(function (row) {
-            var tr = document.createElement("tr");
-            tr.setAttribute("data-payment-id", String(row.id || ""));
-            [paymentWhen(row.createdAt), String(row.description || "Payment"), paymentStatusText(row.status)].forEach(function (text) {
-              var td = document.createElement("td");
-              td.textContent = text;
-              tr.appendChild(td);
-            });
-            var amountCell = document.createElement("td");
-            amountCell.className = "num";
-            amountCell.textContent = paymentMoney(row.amountMinor, row.currency || currency);
-            tr.appendChild(amountCell);
-            body.appendChild(tr);
-          });
-          if (none) none.hidden = recent.length > 0 && Number(analytics.count) !== 0;
-        }
-      }
-      function paymentJson(response) {
-        return response.json().then(function (body) {
-          return { ok: response.ok, body: body };
-        });
-      }
-      var paymentProvider = document.getElementById("payments-provider");
-      if (paymentProvider) {
-        showPaymentProvider(paymentProvider.value || "stripe");
-        paymentProvider.addEventListener("change", function () {
-          showPaymentProvider(paymentProvider.value || "stripe");
-        });
-      }
-      var paymentLogin = document.getElementById("payments-login-form");
-      if (paymentLogin) {
-        paymentLogin.addEventListener("submit", function (event) {
-          event.preventDefault();
-          var button = document.getElementById("payments-login-submit");
-          var status = document.getElementById("payments-login-status");
-          var providerId = paymentProvider && paymentProvider.value ? paymentProvider.value : "stripe";
-          var payload = { providerId: providerId };
-          if (providerId === "square") {
-            var squareToken = document.getElementById("payments-square-token");
-            payload.accessToken = squareToken && squareToken.value ? squareToken.value.trim() : "";
-          } else if (providerId === "shopify") {
-            var shopDomain = document.getElementById("payments-shopify-domain");
-            var shopToken = document.getElementById("payments-shopify-token");
-            payload.shopDomain = shopDomain && shopDomain.value ? shopDomain.value.trim() : "";
-            payload.adminAccessToken = shopToken && shopToken.value ? shopToken.value.trim() : "";
-          } else {
-            var stripeKey = document.getElementById("payments-stripe-key");
-            payload.secretKey = stripeKey && stripeKey.value ? stripeKey.value.trim() : "";
-          }
-          if (button) button.disabled = true;
-          setPayStatus(status, "Signing in…", true);
-          fetch("/api/payments/login", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(payload),
-          })
-            .then(paymentJson)
-            .then(function (payload) {
-              if (!payload.ok) {
-                setPayStatus(status, payload.body && payload.body.error ? String(payload.body.error) : "Sign in failed.", false);
-                return;
-              }
-              setPayStatus(status, "", true);
-              ["payments-stripe-key", "payments-square-token", "payments-shopify-token"].forEach(function (id) {
-                var input = document.getElementById(id);
-                if (input) input.value = "";
-              });
-              paintPayments(payload.body.session, payload.body.analytics);
-            })
-            .catch(function () {
-              setPayStatus(status, "Could not reach the local dashboard server. Keep tfai dashboard running and try again.", false);
-            })
-            .finally(function () {
-              if (button) button.disabled = false;
-            });
-        });
-      }
-      function runPaymentAction(path, pending) {
-        var button = document.getElementById(path === "/api/payments/logout" ? "payments-signout" : "payments-pull");
-        var status = document.getElementById("payments-work-status");
-        if (button) button.disabled = true;
-        setPayStatus(status, pending, true);
-        return fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
-          .then(paymentJson)
-          .then(function (payload) {
-            if (!payload.ok) {
-              setPayStatus(status, payload.body && payload.body.error ? String(payload.body.error) : "Request failed.", false);
-              return;
-            }
-            setPayStatus(status, "", true);
-            paintPayments(payload.body.session, payload.body.analytics);
-          })
-          .catch(function () {
-            setPayStatus(status, "Could not reach the local dashboard server. Keep tfai dashboard running and try again.", false);
-          })
-          .finally(function () {
-            if (button) button.disabled = false;
-          });
-      }
-      var paymentPull = document.getElementById("payments-pull");
-      if (paymentPull) {
-        paymentPull.addEventListener("click", function () {
-          runPaymentAction("/api/payments/pull", "Pulling payments…");
-        });
-      }
-      var paymentSignOut = document.getElementById("payments-signout");
-      if (paymentSignOut) {
-        paymentSignOut.addEventListener("click", function () {
-          runPaymentAction("/api/payments/logout", "Signing out…");
-        });
-      }
-      if (paymentShell && paymentShell.getAttribute("data-autopull") === "true") {
-        runPaymentAction("/api/payments/pull", "Pulling payments…");
-      }
     })();
-  </script>
-  <script>
-    ${automationClientScript()}
   </script>
 </body>
 </html>
