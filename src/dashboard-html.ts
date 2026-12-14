@@ -619,7 +619,7 @@ export function renderDashboardHtml(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(workspace.name)} · terraform4ai</title>
+  <title>${escapeHtml(workspace.name)} · ToolFuse</title>
   <style>
     :root {
       --bg: #0f1b2a;
@@ -1871,7 +1871,7 @@ export function renderDashboardHtml(
 <body>
   <main class="console">
     <div class="topbar">
-      <p class="brand"><span class="brand-mark" aria-hidden="true"></span>terraform4ai</p>
+      <p class="brand"><span class="brand-mark" aria-hidden="true"></span>ToolFuse</p>
       <p class="account-meta">
         <span>Account <code>${escapeHtml(accountId)}</code></span>
         <span>Region <code>${escapeHtml(region)}</code></span>
@@ -1881,7 +1881,7 @@ export function renderDashboardHtml(
     <header class="page-header">
       <p class="eyebrow">Service dashboard</p>
       <h1>${escapeHtml(workspace.name)}</h1>
-      <p class="deck">${escapeHtml(businessLabel(workspace.businessType))}. Local console for AI jobs staged for this business. Stays on this machine and is not published.</p>
+      <p class="deck">${escapeHtml(businessLabel(workspace.businessType))}. Check your connections and ask questions about your records and tables. This dashboard runs locally.</p>
     </header>
     <nav class="dash-tabs" aria-label="Dashboard sections">
       <button type="button" data-dash-tab="overview" aria-selected="true">Overview</button>

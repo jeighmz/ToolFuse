@@ -24,7 +24,7 @@ function tldrLine(name: string, blurb: string): string {
 export function renderHelp(): string {
   const sections: string[] = [];
 
-  sections.push(`terraform4ai — help
+  sections.push(`ToolFuse — help
 
 Ramp AI onto the software a small business already runs.
 Written for a non-technical owner: what each command does, when to use it, and what to expect.
@@ -132,7 +132,7 @@ Requires a workspace from "tfai" first.`,
       "Catalog",
       cmd(
         "tfai catalog",
-        `Lists the databases, business software, and AI services terraform4ai knows
+        `Lists the databases, business software, and AI services ToolFuse knows
 about — the menu the wizard offers. Read-only; does not need a workspace.`,
       ) +
         cmd(
@@ -273,7 +273,7 @@ Example: npm run tfai -- plan`,
 
 /** Short usage blurb for error paths; points at the full guide. */
 export function usage(): string {
-  return `terraform4ai
+  return `ToolFuse
 
 Ramp AI onto the software a small business already runs.
 

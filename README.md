@@ -1,30 +1,41 @@
-# terraform4ai
+# ToolFuse
 
-Connect a small business to AI from the software it already runs.
+ToolFuse is a local-first AI dashboard for small businesses. Connect the tools you already use and ask questions about your documents and databases in plain English.
 
-The first slice is a terminal wizard. It asks which database and tools the business uses, stores keys the business already owns on this machine, and adds a few AI services to the plan (answer from your records, a front desk agent, inbox drafts). Nothing is live until a later apply step.
+The `tfai` setup wizard saves your plan and credentials in `.tfai/` on your machine. The dashboard opens on **Overview**, where you can check connections and see which services are ready. The **Automations** beta supports two read-only lookups:
 
-The phased plan is in [PROPOSAL.md](PROPOSAL.md).
+- **Ask records** searches indexed documents. Try “What’s the return window for unworn boots?”
+- **Ask tables** queries a connected database. Try “Which shoes sold the most pairs?”
 
-## Run
+You can try both with the [sample policies](samples/rag/) and [shoe store database](samples/shoe-company/). For planned features, see [PROPOSAL.md](PROPOSAL.md).
+
+## Quick start
+
+Use Node.js 24 for the included SQLite demo. From a terminal:
 
 ```bash
+git clone https://github.com/jeighmz/ToolFuse.git
+cd ToolFuse
 npm install
 npm run build
+npm run tfai
+npm run tfai -- dashboard
 ```
 
-Run it from the business's project folder. Keys and the plan are written there.
+Save a plan in the wizard before opening the dashboard. To keep a business's workspace separate from the repo, run the built CLI from that business's folder instead:
 
 ```bash
 cd /path/to/the-business
-node /path/to/terraform4ai/dist/cli.js
+node /path/to/ToolFuse/dist/cli.js
+node /path/to/ToolFuse/dist/cli.js dashboard
 ```
 
-From this repo, `npm run tfai` is the same wizard and writes `.tfai/` in the current directory.
+### Other commands
+
+From the ToolFuse repo:
 
 ```bash
 npm run tfai -- plan
-npm run tfai -- dashboard
 npm run tfai -- test
 npm run tfai -- catalog
 npm run tfai -- catalog refresh
@@ -34,30 +45,24 @@ npm run tfai -- rag demo
 
 `tfai` (the wizard) needs an interactive terminal. `plan`, `dashboard`, `test`, `catalog`, `catalog refresh`, and `rag ingest` / `rag ask` / `rag demo` also work without one.
 
-### Local Q&A demo (on this machine)
+### Try the lookups locally
 
-A terminal Q&A demo runs entirely on this machine after models are pulled once: Ollama serves `llama3.2:3b` (answers) and `nomic-embed-text` (search). Documents under [`samples/rag/`](samples/rag/) are indexed into `.tfai/rag/index.json` and searched locally — no cloud LLM at demo time.
+**Ask records:** With [Ollama](https://ollama.com/) running, pull the answer and search models, then index the sample policies and run the terminal demo:
 
 ```bash
 ollama pull llama3.2:3b && ollama pull nomic-embed-text
 npm run rag:demo
 ```
 
-See [`samples/rag/README.md`](samples/rag/README.md) for setup and step-by-step `tfai rag ingest` / `tfai rag ask`.
+The demo saves the index in `.tfai/rag/index.json`. Open **Automations → Ask records** in the same workspace to ask your own question. See the [document demo guide](samples/rag/README.md) for details.
 
-### How to open the dashboard
+**Ask tables:** Choose SQLite in the setup wizard and enter `./samples/shoe-company/shoe-company.db` from the repo root. Run `ollama pull qwen2.5-coder:7b` for natural-language SQL queries, then open **Automations → Ask tables**. The [sample database guide](samples/shoe-company/README.md) includes example questions and expected results.
 
-This is a local status board for the business's AI bundles. It does **not** open a public website.
+### Using the dashboard
 
-1. Finish setup once: from the business folder, run `npm run tfai` (or `node /path/to/terraform4ai/dist/cli.js`) and save a plan. You need a `.tfai/workspace.json` in that folder.
-2. Open a terminal in that same folder.
-3. Run: `npm run tfai -- dashboard`  
-   (or `node /path/to/terraform4ai/dist/cli.js dashboard`)
-4. **Terminal view:** a short summary of each bundle — ready, waiting, or not on the plan.
-5. **Browser view:** your system browser opens a local page at `http://127.0.0.1:…` with the same bundles. A copy is also saved as `.tfai/dashboard.html`.
-6. When you are done looking, press **Ctrl+C** in the terminal to stop the local page.
+Run `tfai dashboard` from the folder where you saved your plan. If you see `No plan yet`, run the wizard there first.
 
-If it says `No plan yet`, go back to step 1. If the browser does not open, copy the `http://127.0.0.1:…` line from the terminal into the browser. Nothing is uploaded; the page only runs on this computer.
+ToolFuse prints a status summary and opens a local page in your browser. If the browser doesn't open, copy the `http://127.0.0.1:…` URL from the terminal. Keep the terminal running for live lookups and press **Ctrl+C** to stop the server. The saved copy at `.tfai/dashboard.html` is a snapshot, not a public website.
 
 ### Connection tests
 
@@ -76,7 +81,3 @@ If it says `No plan yet`, go back to step 1. If the browser does not open, copy 
 The wizard adds `.tfai/` to `.gitignore` when git would otherwise see the workspace file.
 
 Catalog refresh reads public documentation only. It does not sign in to Stripe, Google, or anyone else. `tfai test` uses keys the business already pasted; it does not scrape dashboards for credentials.
-
-Sample practice data for a made-up shoe store lives under [`samples/shoe-company/`](samples/shoe-company/) (`npm run seed:shoes`).
-
-Local RAG sample policies live under [`samples/rag/`](samples/rag/) (`npm run rag:demo`).

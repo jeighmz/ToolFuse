@@ -15,9 +15,9 @@ The database file is `shoe-company.db`. It has four tables:
 
 Fake data covers roughly **January 2024 through November 2025** (about 23 months), with a few hundred customers, products, and orders.
 
-## One-command setup
+## Recreate the sample (optional)
 
-You need **Node.js 22 or newer** (this project targets Node 24). From the **terraform4ai** project folder:
+ToolFuse includes `shoe-company.db` so you can start querying it right away. To rebuild it, run the following from the **ToolFuse** project folder with Node.js 24:
 
 ```bash
 npm run seed:shoes

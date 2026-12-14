@@ -1,8 +1,8 @@
 {
-  "name": "terraform4ai",
+  "name": "toolfuse",
   "version": "0.1.0",
   "private": true,
-  "description": "Ramp a small business onto AI from the software it already runs.",
+  "description": "ToolFuse — fuse the tools a small business already runs with local AI lookups and a status dashboard.",
   "type": "module",
   "bin": {
     "tfai": "./dist/cli.js"
