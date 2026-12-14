@@ -211,6 +211,7 @@ export function orderByRecommendation(providers: readonly Provider[], recommende
 }
 
 export function authSummary(provider: Provider): string {
+  if (provider.id === "gmail") return "Google sign-in · read-only";
   if (provider.auth.type === "oauth") return "OAuth sign-in · later phase";
   const fields = provider.auth.fields;
   if (fields.some((field) => field.id === "connectionString")) return "connection URL";

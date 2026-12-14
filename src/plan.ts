@@ -55,6 +55,11 @@ function connectorView(connector: ConnectorState, catalog: Catalog): AssessedCon
   if (!provider) {
     return { providerId: connector.providerId, label, group, mark: "!", detail: "no longer on the list" };
   }
+  if (provider.id === "gmail") {
+    return connector.status === "ready"
+      ? { providerId: provider.id, label, group, mark: "+", detail: "connected · read-only" }
+      : { providerId: provider.id, label, group, mark: "~", detail: "sign in from tfai or tfai dashboard" };
+  }
   if (connector.status === "pending-oauth") {
     return { providerId: connector.providerId, label, group, mark: "~", detail: "sign-in later" };
   }

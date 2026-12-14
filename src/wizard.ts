@@ -18,6 +18,22 @@ import type {
 
 const SKIP = "__skip__";
 
+/** Inbox / agent stack stays in the catalog for other surfaces; the wizard is data + RAG only. */
+const WIZARD_EXCLUDED_SOFTWARE = new Set(["gmail"]);
+const WIZARD_EXCLUDED_SERVICES = new Set(["agentic-frontdesk", "inbox-triage"]);
+
+export function wizardSuggestion(
+  businessType: BusinessType,
+  mode: RampMode,
+): ReturnType<typeof suggestionFor> {
+  const suggestion = suggestionFor(businessType, mode);
+  return {
+    ...suggestion,
+    software: suggestion.software.filter((id) => !WIZARD_EXCLUDED_SOFTWARE.has(id)),
+    services: suggestion.services.filter((id) => !WIZARD_EXCLUDED_SERVICES.has(id)),
+  };
+}
+
 function assertTty(): void {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new UserError("tfai needs an interactive terminal. Open Terminal and run it there.");
@@ -187,7 +203,7 @@ export async function runWizard(cwd: string): Promise<void> {
   let baseline = await loadWorkspace(cwd);
 
   p.intro("ToolFuse");
-  p.log.message("Connect AI to the software this business already runs.");
+  p.log.message("Connect databases and business software for data, queries, and RAG.");
   p.log.message("Keys stay in .tfai/ on this machine. Press Ctrl+C anytime — nothing is written until you save.");
   const warning = catalogWarning(refresh);
   if (warning) p.log.warning(warning);
@@ -227,7 +243,7 @@ export async function runWizard(cwd: string): Promise<void> {
   const mode = baseline ? baseline.mode : await askMode();
   const name = await askName(baseline?.name);
   const businessType = await askBusiness(baseline?.businessType);
-  const suggestion = suggestionFor(businessType, mode);
+  const suggestion = wizardSuggestion(businessType, mode);
   const firstRun = baseline === null;
   if (firstRun && mode === "quick") {
     const tools = suggestion.software
@@ -403,9 +419,11 @@ function databaseChoices(catalog: Catalog, recommended: string, mode: RampMode, 
   ];
 }
 
-function softwareChoices(catalog: Catalog, recommended: readonly string[], mode: RampMode, firstRun: boolean) {
+export function softwareChoices(catalog: Catalog, recommended: readonly string[], mode: RampMode, firstRun: boolean) {
   const suggested = new Set(firstRun && mode === "quick" ? recommended : []);
-  const providers = orderByRecommendation(providersInGroup(catalog, "software"), [...suggested]);
+  const providers = orderByRecommendation(providersInGroup(catalog, "software"), [...suggested]).filter(
+    (provider) => !WIZARD_EXCLUDED_SOFTWARE.has(provider.id),
+  );
   return providers.map((provider) => ({
     value: provider.id,
     label: provider.label,
@@ -413,10 +431,11 @@ function softwareChoices(catalog: Catalog, recommended: readonly string[], mode:
   }));
 }
 
-function serviceChoices(catalog: Catalog, recommended: readonly string[], mode: RampMode, firstRun: boolean) {
+export function serviceChoices(catalog: Catalog, recommended: readonly string[], mode: RampMode, firstRun: boolean) {
   const suggested = new Set(firstRun && mode === "quick" ? recommended : []);
   const rank = new Map([...suggested].map((id, index) => [id, index]));
   return [...catalog.services]
+    .filter((service) => !WIZARD_EXCLUDED_SERVICES.has(service.id))
     .sort((a, b) => (rank.get(a.id) ?? 1000) - (rank.get(b.id) ?? 1000))
     .map((service) => ({
       value: service.id,

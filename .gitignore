@@ -1,5 +1,7 @@
 node_modules/
 dist/
 .tfai/
+client_secret*.json
+gmail-client.json
 .test-tmp-*/
 *.log

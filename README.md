@@ -1,13 +1,13 @@
 # ToolFuse
 
-ToolFuse is a local-first AI dashboard for small businesses. Connect the tools you already use and ask questions about your documents and databases in plain English.
+ToolFuse is a local-first data management and analytics product for small businesses. The dashboard centers on four workspaces: **ETL loading**, **database configuration**, **query**, and **RAG (Ask documents)** — the retained showcase feature.
 
-The `tfai` setup wizard saves your plan and credentials in `.tfai/` on your machine. The dashboard opens on **Overview**, where you can check connections and see which services are ready. The **Automations** beta supports two read-only lookups:
+The `tfai` setup wizard saves your plan and credentials in `.tfai/` on your machine. Open the dashboard to check connections, load documents into a vector store, configure a database, and ask questions in plain English:
 
-- **Ask records** searches indexed documents. Try “What’s the return window for unworn boots?”
-- **Ask tables** queries a connected database. Try “Which shoes sold the most pairs?”
+- **Ask documents** (RAG showcase) searches your indexed documents from the query workspace. Try “What’s the return window for unworn boots?”
+- **Ask database** queries a connected database from the same query workspace. Try “Which shoes sold the most pairs?”
 
-You can try both with the [sample policies](samples/rag/) and [shoe store database](samples/shoe-company/). For planned features, see [PROPOSAL.md](PROPOSAL.md).
+Load sample policies in the [ETL path](samples/rag/) and use the [shoe store database](samples/shoe-company/) for table questions. For planned features, see [PROPOSAL.md](PROPOSAL.md).
 
 ## Quick start
 
@@ -45,24 +45,61 @@ npm run tfai -- rag demo
 
 `tfai` (the wizard) needs an interactive terminal. `plan`, `dashboard`, `test`, `catalog`, `catalog refresh`, and `rag ingest` / `rag ask` / `rag demo` also work without one.
 
-### Try the lookups locally
+### Try the showcase locally
 
-**Ask records:** With [Ollama](https://ollama.com/) running, pull the answer and search models, then index the sample policies and run the terminal demo:
+**Ask documents (RAG):** With [Ollama](https://ollama.com/) running, pull the answer and search models, then index the sample policies and run the terminal demo:
 
 ```bash
 ollama pull llama3.2:3b && ollama pull nomic-embed-text
 npm run rag:demo
 ```
 
-The demo saves the index in `.tfai/rag/index.json`. Open **Automations → Ask records** in the same workspace to ask your own question. See the [document demo guide](samples/rag/README.md) for details.
+The demo saves the index in `.tfai/rag/index.json`. Open the dashboard **query workspace → Ask documents** in the same folder to ask your own question (connect or ingest first from the **ETL loading workspace** if you need a different vector store). See the [document demo guide](samples/rag/README.md) for details.
 
-**Ask tables:** Choose SQLite in the setup wizard and enter `./samples/shoe-company/shoe-company.db` from the repo root. Run `ollama pull qwen2.5-coder:7b` for natural-language SQL queries, then open **Automations → Ask tables**. The [sample database guide](samples/shoe-company/README.md) includes example questions and expected results.
+**Ask database:** Choose SQLite in the setup wizard and enter `./samples/shoe-company/shoe-company.db` from the repo root. Run `ollama pull qwen2.5-coder:7b` for natural-language SQL queries, then open the dashboard **query workspace → Ask database**. The [sample database guide](samples/shoe-company/README.md) includes example questions and expected results.
 
 ### Using the dashboard
 
 Run `tfai dashboard` from the folder where you saved your plan. If you see `No plan yet`, run the wizard there first.
 
 ToolFuse prints a status summary and opens a local page in your browser. If the browser doesn't open, copy the `http://127.0.0.1:…` URL from the terminal. Keep the terminal running for live lookups and press **Ctrl+C** to stop the server. The saved copy at `.tfai/dashboard.html` is a snapshot, not a public website.
+
+Use **ETL loading** to connect a vector store and ingest documents, **Database configuration** to save a structured source, then **Ask documents and tables** in the query workspace for RAG and SQL asks.
+
+### Connect Gmail
+
+ToolFuse uses Google sign-in for **read-only** Gmail searches. It never asks for your Gmail password. Set up a Google OAuth client once per workspace:
+
+1. Create or select a [Google Cloud project](https://console.cloud.google.com/projectcreate) and [enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure the app name, support email and audience. For a personal Gmail account, choose **External**, keep the app in **Testing**, and add your address under **Audience → Test users**. Under **Data Access**, add only `https://www.googleapis.com/auth/gmail.readonly`.
+3. Under [Clients](https://console.cloud.google.com/auth/clients), create a **Desktop app** client and download its JSON. Keep this file private and outside the repo.
+4. Run `npm run tfai` (or `tfai` in your workspace). Under **Software**, select **Gmail → Import Desktop JSON and sign in**. Enter the downloaded file's path, not its contents. If a client is already on file, choose **Sign in with Google**.
+5. Approve read-only access in the browser, return to the terminal, and save your plan. Only then does ToolFuse store the imported client in `.tfai/gmail-client.json` (mode `0600`) and the connection in `.tfai/workspace.json`. Cancelling the wizard does not revoke permission already given to Google.
+6. Run `npm run tfai -- gmail triage` (or `digest` / `radar`) from the same workspace to scan mail locally. ToolFuse does not mark mail as read, send, modify or delete messages, or feed email into an AI model.
+
+Choose **Connect later** to save Gmail as pending. Rerun the wizard when you're ready if `.tfai/gmail-client.json` is already in place.
+
+Google receives the search query. Search results are not saved to disk. The account address and refresh token stay in the local workspace file; access tokens are requested as needed. `tfai test` checks the Gmail profile without fetching messages. External apps in Testing typically need a new sign-in after seven days. Public distribution may require Google verification for the restricted Gmail scope.
+
+**Disconnect locally** removes the saved grant from this workspace. To revoke Google's authorization as well, remove the app in [Google Account connections](https://myaccount.google.com/connections).
+
+### Gmail reports
+
+After connecting Gmail in the wizard, run reports from the same workspace:
+
+```bash
+npm run tfai -- gmail triage
+npm run tfai -- gmail digest
+npm run tfai -- gmail radar
+```
+
+- **Inbox triage** scans the inbox, tags each incoming message as `needs-reply`, `FYI`, `invoice`, or `spam-candidate`, and sorts conversations into those buckets.
+- **Daily digest** groups incoming mail from the last 24 hours by project (subjects like `[Apollo]` or `Project Apollo: …`) or sender. The brief highlights requests and deadline phrases. Relative dates like “tomorrow” are quoted from the message, not converted to calendar events.
+- **Follow-up radar** checks the last 30 days for unanswered requests in conversations you joined or were addressed on, and for threads with no response for at least 48 hours after you wrote. ToolFuse never creates a Gmail draft.
+
+Append `--watch` to `gmail digest` to repeat daily, or to `gmail radar` to refresh every 30 minutes. The first scan runs immediately. Keep the terminal open; **Ctrl+C** stops it.
+
+Reports page through matching Gmail conversations, so large inboxes can take time. English-language rules analyze the message text locally, skipping quoted replies where possible, with a snippet fallback. They can miss context; review suggestions before acting. No email goes to an AI provider, and ToolFuse does not store reports, change labels or read status, download separate attachments, or send mail.
 
 ### Connection tests
 
@@ -73,10 +110,13 @@ ToolFuse prints a status summary and opens a local page in your browser. If the 
 | Path | What it is |
 | --- | --- |
 | `.tfai/workspace.json` | Business name, stack, and keys you pasted. Mode `0600`. |
+| `.tfai/gmail-client.json` | Optional Google Desktop OAuth client for Gmail. Keep private. |
 | `.tfai/catalog-refresh.json` | Notes from public provider docs. No secret values. |
 | `.tfai/test-report.json` | Last `tfai test` results. No secret values. |
 | `.tfai/rag/` | Local RAG index (chunk text + embeddings). Built by `tfai rag ingest`. |
+| `.tfai/vector-store.json` | Active / registered vector store connection (mode `0600`). |
 | `catalog/` | The software menu, bundles, and the phrases we look for in provider docs. |
+| `samples/rag/` | Sample policy documents for the Ask documents demo. |
 
 The wizard adds `.tfai/` to `.gitignore` when git would otherwise see the workspace file.
 

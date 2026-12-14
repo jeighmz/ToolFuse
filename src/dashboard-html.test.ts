@@ -108,6 +108,61 @@ test("dashboard RAG section shows ask input without a SQLite path", () => {
   assert.match(html, /id="raw-sql-db-path"/);
 });
 
+/**
+ * Track 3 regression lock: RAG / Ask documents is the retained showcase.
+ * Other cleanup tracks may strip agents/inbox/payments — they must not remove
+ * ETL ingest, vector-store connect, or the query-workspace document-ask UI.
+ */
+test("dashboard retains RAG showcase surfaces: ETL ingest, vector connect, and query Ask documents", () => {
+  const html = renderDashboardHtml(workspace, catalog);
+
+  const etlAt = html.indexOf('data-section="etl"');
+  const databaseAt = html.indexOf('data-section="database"');
+  const queryAt = html.indexOf('data-section="query"');
+  const footerAt = html.indexOf('<footer class="colophon">');
+  assert.ok(etlAt > 0, "ETL loading workspace must remain");
+  assert.ok(databaseAt > etlAt, "database configuration follows ETL");
+  assert.ok(queryAt > databaseAt, "query workspace follows database configuration");
+  assert.ok(footerAt > queryAt, "footer stays after query workspace");
+  assert.doesNotMatch(html, /data-section="automations"/);
+
+  const etlSlice = html.slice(etlAt, databaseAt);
+  assert.match(etlSlice, /ETL loading workspace/);
+  assert.match(etlSlice, /data-panel="etl-ingest"/);
+  assert.match(etlSlice, /id="etl-dropzone"/);
+  assert.match(etlSlice, /id="etl-ingest-form"/);
+  assert.match(etlSlice, /\/api\/rag\/ingest/);
+  assert.match(etlSlice, /data-panel="vector-connect"/);
+  assert.match(etlSlice, /Connect vector store/);
+  assert.match(etlSlice, /id="vector-connect-form"/);
+  assert.match(etlSlice, /\/api\/rag\/vector-store/);
+  assert.match(etlSlice, /<option value="local"/);
+  assert.match(etlSlice, /<option value="elasticsearch"/);
+  assert.match(etlSlice, /<option value="pinecone"/);
+  assert.match(etlSlice, /<option value="weaviate"/);
+
+  const querySlice = html.slice(queryAt, footerAt);
+  assert.match(querySlice, /Ask documents and tables/);
+  assert.match(querySlice, /data-row="rag-title"/);
+  assert.match(querySlice, /data-panel="rag"/);
+  assert.match(querySlice, /data-showcase="rag"/);
+  assert.match(querySlice, /data-showcase-tag="rag">showcase</);
+  assert.match(querySlice, /aria-label="Ask documents"/);
+  assert.match(querySlice, /<h3>Ask documents<\/h3>/);
+  assert.match(querySlice, /id="rag-ask-form"/);
+  assert.match(querySlice, /id="rag-question"/);
+  assert.match(querySlice, /id="rag-ask-submit"/);
+  assert.match(querySlice, /id="rag-results"/);
+  assert.match(querySlice, /\/api\/rag\/ask/);
+  assert.match(querySlice, /data-panel="rag-store-selector"/);
+  assert.match(querySlice, /id="rag-store-select"/);
+  assert.match(querySlice, /Query vector store/);
+  assert.match(querySlice, /data-panel="text-to-sql"/);
+  assert.match(querySlice, /data-panel="raw-sql"/);
+  assert.doesNotMatch(querySlice, /id="lookup-records-form"/);
+  assert.match(html, /data-section="query"[\s\S]*data-panel="rag"[\s\S]*id="rag-ask-form"/);
+});
+
 test("dashboard RAG panel shows store selector without a separate active store status", () => {
   const html = renderDashboardHtml(workspace, catalog);
   const ragStart = html.indexOf('data-panel="rag"');
@@ -394,9 +449,7 @@ test("dashboard separates monitoring from the query workspace", () => {
   const monitoringTitleAt = html.indexOf('data-row="monitoring-title"');
   const metricsAt = html.indexOf('class="metrics"');
   const ledgerAt = html.indexOf('class="ledger"');
-  const breakAt = html.indexOf('data-section-break="monitoring-payments"');
-  const paymentsAt = html.indexOf('data-section="payments"');
-  const paymentsBreakAt = html.indexOf('data-section-break="payments-etl"');
+  const breakAt = html.indexOf('data-section-break="monitoring-etl"');
   const etlAt = html.indexOf('data-section="etl"');
   const databaseAt = html.indexOf('data-section="database"');
   const queryBreakAt = html.indexOf('data-section-break="database-query"');
@@ -410,9 +463,10 @@ test("dashboard separates monitoring from the query workspace", () => {
   assert.ok(metricsAt > monitoringTitleAt, "metrics follow the monitoring header");
   assert.ok(ledgerAt > metricsAt, "service ledger follows metrics");
   assert.ok(breakAt > ledgerAt, "section break comes after monitoring");
-  assert.ok(paymentsAt > breakAt, "payment analytics follows monitoring");
-  assert.ok(paymentsBreakAt > paymentsAt, "ETL break follows payment analytics");
-  assert.ok(etlAt > paymentsBreakAt, "ETL workspace follows payment analytics");
+  assert.ok(etlAt > breakAt, "ETL workspace follows monitoring");
+  assert.doesNotMatch(html, /data-section="payments"/);
+  assert.doesNotMatch(html, /Payment analytics/);
+  assert.doesNotMatch(html, /\/api\/payments\//);
   assert.ok(databaseAt > etlAt, "database workspace follows ETL");
   assert.ok(queryBreakAt > databaseAt, "query break follows database configuration");
   assert.ok(queryAt > queryBreakAt, "query workspace follows database configuration");
@@ -520,179 +574,62 @@ test("dashboard raw SQL panel shows input, endpoint, and error display hooks", (
   assert.equal(html.includes("query-followups"), false);
 });
 
-test("payment analytics sits above ETL and starts signed out without a processor key", () => {
-  const html = renderDashboardHtml(workspace, catalog);
+test("dashboard has no payment analytics UI or payment API endpoints", () => {
+  const html = renderDashboardHtml(
+    {
+      ...workspace,
+      connectors: [
+        ...workspace.connectors,
+        { providerId: "stripe", status: "ready", fields: { secretKey: secret }, formatOk: true },
+      ],
+    },
+    catalog,
+  );
   const monitoringAt = html.indexOf('data-section="monitoring"');
-  const paymentsAt = html.indexOf('data-section="payments"');
+  const breakAt = html.indexOf('data-section-break="monitoring-etl"');
   const etlAt = html.indexOf('data-section="etl"');
   const queryAt = html.indexOf('data-section="query"');
-  assert.ok(paymentsAt > monitoringAt, "payment analytics follows monitoring");
-  assert.ok(etlAt > paymentsAt, "ETL stays below payment analytics");
+  assert.ok(breakAt > monitoringAt, "ETL break follows monitoring");
+  assert.ok(etlAt > breakAt, "ETL follows monitoring directly");
   assert.ok(queryAt > etlAt, "query workspace stays below ETL");
-
-  const paymentsSlice = html.slice(paymentsAt, etlAt);
-  assert.match(paymentsSlice, /Payment analytics/);
-  assert.match(paymentsSlice, /Volume from the processor on file/);
-  assert.match(paymentsSlice, /data-row="payments-title"/);
-  assert.match(paymentsSlice, /data-row="payments-workspace"/);
-  assert.match(paymentsSlice, /data-logged-in="false"/);
-  assert.match(paymentsSlice, /data-panel="payments-login"/);
-  assert.match(paymentsSlice, /id="payments-login-form"/);
-  assert.match(paymentsSlice, /id="payments-provider"/);
-  assert.match(paymentsSlice, /<option value="stripe"/);
-  assert.match(paymentsSlice, /<option value="square"/);
-  assert.match(paymentsSlice, /<option value="shopify"/);
-  assert.match(paymentsSlice, /id="payments-stripe-key"/);
-  assert.match(paymentsSlice, /id="payments-square-token"/);
-  assert.match(paymentsSlice, /id="payments-shopify-domain"/);
-  assert.match(paymentsSlice, /id="payments-shopify-token"/);
-  assert.match(paymentsSlice, /\/api\/payments\/login/);
-  assert.match(paymentsSlice, /id="payments-pull"/);
-  assert.match(paymentsSlice, /id="payments-signout"/);
-  assert.match(html, /\/api\/payments\/pull/);
-  assert.match(html, /\/api\/payments\/logout/);
-  assert.doesNotMatch(paymentsSlice, /id="etl-dropzone"/);
-  const loginTag = paymentsSlice.slice(
-    paymentsSlice.indexOf('<section id="payments-login"'),
-    paymentsSlice.indexOf(">", paymentsSlice.indexOf('<section id="payments-login"')) + 1,
-  );
-  const analyticsTag = paymentsSlice.slice(
-    paymentsSlice.indexOf('<section id="payments-analytics"'),
-    paymentsSlice.indexOf(">", paymentsSlice.indexOf('<section id="payments-analytics"')) + 1,
-  );
-  assert.doesNotMatch(loginTag, /\shidden/);
-  assert.match(analyticsTag, /\shidden/);
-});
-
-test("a ready Stripe connector from the plan starts payment analytics signed in", () => {
-  const html = renderDashboardHtml(
-    {
-      ...workspace,
-      connectors: [
-        ...workspace.connectors,
-        { providerId: "stripe", status: "ready", fields: { secretKey: secret }, formatOk: true },
-      ],
-    },
-    catalog,
-  );
-  const paymentsAt = html.indexOf('data-section="payments"');
-  const etlAt = html.indexOf('data-section="etl"');
-  const paymentsSlice = html.slice(paymentsAt, etlAt);
-  assert.match(paymentsSlice, /data-logged-in="true"/);
-  assert.match(paymentsSlice, /data-autopull="true"/);
-  assert.match(paymentsSlice, /id="payments-session-pill">Stripe</);
-  assert.match(paymentsSlice, /Stripe is on this plan/);
-  assert.match(paymentsSlice, /id="payments-login"[^>]*hidden/);
-  assert.equal(html.includes(secret), false);
-  assert.doesNotMatch(paymentsSlice, /data-net-minor="5000"/);
-});
-
-test("pulled Stripe payments render volume above ETL without the key", () => {
-  const html = renderDashboardHtml(
-    {
-      ...workspace,
-      connectors: [
-        ...workspace.connectors,
-        { providerId: "stripe", status: "ready", fields: { secretKey: secret }, formatOk: true },
-      ],
-    },
-    catalog,
-    {
-      paymentSnapshot: {
-        version: 1,
-        signedOut: false,
-        providerId: "stripe",
-        accountLabel: "Northside Dental",
-        pulledAt: "2026-12-12T15:00:00.000Z",
-        payments: [
-          {
-            id: "ch_paid",
-            createdAt: "2026-12-10T12:00:00.000Z",
-            amountMinor: 5000,
-            refundedMinor: 0,
-            currency: "usd",
-            status: "succeeded",
-            description: "Cleaning",
-          },
-          {
-            id: "ch_refund",
-            createdAt: "2026-12-09T12:00:00.000Z",
-            amountMinor: 2000,
-            refundedMinor: 2000,
-            currency: "usd",
-            status: "refunded",
-            description: "Returned visit",
-          },
-        ],
-      },
-    },
-  );
-  const paymentsAt = html.indexOf('data-section="payments"');
-  const etlAt = html.indexOf('data-section="etl"');
-  const paymentsSlice = html.slice(paymentsAt, etlAt);
-  assert.match(paymentsSlice, /Northside Dental/);
-  assert.match(paymentsSlice, /data-net-minor="5000"/);
-  assert.match(paymentsSlice, /\$50\.00/);
-  assert.match(paymentsSlice, /\$70\.00/);
-  assert.match(paymentsSlice, /\$20\.00/);
-  assert.match(paymentsSlice, /Cleaning/);
-  assert.match(paymentsSlice, /data-day="2026-12-10"/);
-  assert.match(paymentsSlice, /data-payment-id="ch_paid"/);
-  assert.match(paymentsSlice, /2 charges from Stripe/);
+  assert.doesNotMatch(html, /data-section="payments"/);
+  assert.doesNotMatch(html, /data-row="payments-title"/);
+  assert.doesNotMatch(html, /data-row="payments-workspace"/);
+  assert.doesNotMatch(html, /Payment analytics/);
+  assert.doesNotMatch(html, /Volume from the processor on file/);
+  assert.doesNotMatch(html, /id="payments-login-form"/);
+  assert.doesNotMatch(html, /id="payments-pull"/);
+  assert.doesNotMatch(html, /\/api\/payments\//);
+  assert.doesNotMatch(html, /payments-shell/);
   assert.equal(html.includes(secret), false);
 });
 
-test("signing out of payment analytics shows the login form even when the plan still has a key", () => {
+test("dashboard has no automations tab, inbox, or agents UI and keeps secrets out of the page", () => {
   const html = renderDashboardHtml(
     {
       ...workspace,
       connectors: [
         ...workspace.connectors,
         { providerId: "stripe", status: "ready", fields: { secretKey: secret }, formatOk: true },
-      ],
-    },
-    catalog,
-    {
-      paymentSnapshot: {
-        version: 1,
-        signedOut: true,
-        providerId: null,
-        accountLabel: null,
-        pulledAt: null,
-        payments: [],
-      },
-    },
-  );
-  const paymentsAt = html.indexOf('data-section="payments"');
-  const etlAt = html.indexOf('data-section="etl"');
-  const paymentsSlice = html.slice(paymentsAt, etlAt);
-  assert.match(paymentsSlice, /data-logged-in="false"/);
-  assert.match(paymentsSlice, /id="payments-session-pill">Signed out</);
-  assert.equal(html.includes(secret), false);
-});
-
-test("dashboard automations canvas sits under the query workspace and hides keys", () => {
-  const html = renderDashboardHtml(
-    {
-      ...workspace,
-      connectors: [
-        ...workspace.connectors,
-        { providerId: "stripe", status: "ready", fields: { secretKey: secret }, formatOk: true },
+        { providerId: "gmail", status: "ready", fields: { email: "shop@example.com" }, formatOk: true },
       ],
     },
     catalog,
   );
   const benchAt = html.indexOf('data-row="query-inputs"');
-  const autoAt = html.indexOf('data-section="automations"');
   const footerAt = html.indexOf('<footer class="colophon">');
-  assert.ok(autoAt > benchAt, "automations follow the query workspace");
-  assert.ok(footerAt > autoAt, "footer stays after automations");
-  assert.match(html, /data-dash-tab="overview"/);
-  assert.match(html, /data-dash-tab="automations"/);
-  assert.match(html, /data-tab-panel="automations" hidden/);
-  assert.match(html, /id="lookup-records-form"/);
-  assert.match(html, /id="lookup-tables-form"/);
+  assert.ok(benchAt > 0, "query workspace is present");
+  assert.ok(footerAt > benchAt, "footer stays after the query workspace");
+  assert.doesNotMatch(html, /data-dash-tab=/);
+  assert.doesNotMatch(html, /data-tab-panel=/);
+  assert.doesNotMatch(html, /data-section="automations"/);
+  assert.doesNotMatch(html, /id="lookup-records-form"/);
+  assert.doesNotMatch(html, /id="lookup-tables-form"/);
   assert.doesNotMatch(html, /id="automations-canvas"/);
   assert.doesNotMatch(html, /Missed-call booking/);
+  assert.doesNotMatch(html, /Inbox help|Front desk agents|id="gmail"|data-gmail-view=|gmailClientScript|gmail-connect/);
+  assert.doesNotMatch(html, /data-section="payments"/);
+  assert.match(html, /data-bundle="rag"/);
+  assert.match(html, /data-panel="rag"/);
   assert.equal(html.includes(secret), false);
 });

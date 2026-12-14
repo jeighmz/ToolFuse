@@ -42,15 +42,26 @@ test("renderHelp covers every major command and RAG source flags", () => {
     "non-technical",
     "Setup wizard",
     "Plan and status",
-    "Local Q&A (RAG)",
+    "Local Q&A (RAG) — showcase",
   ]) {
     assert.match(text, new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
   assert.ok(text.length > 2000, "full help should be longer than a one-liner list");
 });
 
+test("renderHelp frames Ask documents as the retained RAG showcase on the query workspace", () => {
+  const text = renderHelp();
+  assert.match(text, /Ask documents \(RAG\) is the retained showcase/);
+  assert.match(text, /query workspace → Ask documents/);
+  assert.match(text, /ETL loading \(connect a vector store/);
+  assert.match(text, /Ask documents is ToolFuse's retained showcase/);
+  assert.match(text, /Same capability as query workspace → Ask documents/);
+});
+
 test("usage stays short and points at full help", () => {
   const text = usage();
   assert.match(text, /tfai help/);
+  assert.match(text, /Ask documents showcase/);
+  assert.match(text, /tfai rag demo\s+Showcase local Q&A demo/);
   assert.ok(text.length < renderHelp().length);
 });

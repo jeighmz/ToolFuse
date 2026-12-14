@@ -676,12 +676,13 @@ function frontDeskTemplate(workspace: Workspace, catalog: Catalog): AutomationGr
   });
 }
 
-/** Starter graphs for the services this business type already recommends. Custom mode starts empty. */
+/** Starter graphs for inbox/agents services still staged on a plan. New plans no longer recommend those. */
 export function templatesFor(workspace: Workspace, catalog: Catalog): AutomationGraph[] {
   const suggestion = suggestionFor(workspace.businessType, workspace.mode);
+  const services = new Set([...suggestion.services, ...workspace.services]);
   const graphs: AutomationGraph[] = [];
-  if (suggestion.services.includes("inbox-triage")) graphs.push(inboxTemplate(workspace, catalog));
-  if (suggestion.services.includes("agentic-frontdesk")) graphs.push(frontDeskTemplate(workspace, catalog));
+  if (services.has("inbox-triage")) graphs.push(inboxTemplate(workspace, catalog));
+  if (services.has("agentic-frontdesk")) graphs.push(frontDeskTemplate(workspace, catalog));
   return graphs;
 }
 
@@ -701,6 +702,13 @@ export async function connectAutomationProvider(
   let next: ConnectorState;
   let message: string;
   if (provider.auth.type === "oauth") {
+    const existing = findConnector(workspace, providerId);
+    if (existing?.status === "ready") {
+      return {
+        items: buildPalette(catalog, workspace, options), providerId, state: "lit",
+        message: `${provider.label} is already connected.`,
+      };
+    }
     next = { providerId, status: "pending-oauth", fields: {}, formatOk: null };
     message = provider.auth.note;
   } else {

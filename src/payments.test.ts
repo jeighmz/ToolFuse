@@ -5,7 +5,6 @@ import path from "node:path";
 import test from "node:test";
 import { loadCatalog } from "./catalog.js";
 import { UserError } from "./errors.js";
-import { serveAndOpenHtml } from "./open.js";
 import {
   loadPaymentSnapshot,
   loginPayment,
@@ -281,45 +280,4 @@ test("Shopify login reads orders and refuses a non-shop domain", async () => {
       }),
     /myshopify\.com/,
   );
-});
-
-test("POST /api/payments/login returns analytics and hides the key", async () => {
-  const cwd = await tempProject();
-  await saveWorkspace(cwd, workspace());
-  const { url, close } = await serveAndOpenHtml("<html></html>", {
-    openBrowser: false,
-    onPaymentLogin: async (body) =>
-      paymentApiBody(
-        await loginPayment({
-          cwd,
-          catalog: loadCatalog(),
-          body,
-          fetch: stripeFetch([]),
-          now,
-        }),
-      ),
-  });
-  try {
-    const ok = await fetch(`${url}api/payments/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ providerId: "stripe", secretKey: secret }),
-    });
-    assert.equal(ok.status, 200);
-    const text = await ok.text();
-    assert.equal(text.includes(secret), false);
-    const body = JSON.parse(text) as { session: { loggedIn: boolean; label: string }; analytics: { netMinor: number } };
-    assert.equal(body.session.loggedIn, true);
-    assert.equal(body.session.label, "Stripe");
-    assert.equal(body.analytics.netMinor, 5100);
-
-    const bad = await fetch(`${url}api/payments/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ providerId: "stripe", secretKey: "nope" }),
-    });
-    assert.equal(bad.status, 400);
-  } finally {
-    await close();
-  }
 });

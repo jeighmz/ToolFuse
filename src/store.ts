@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promi
 import { homedir } from "node:os";
 import path from "node:path";
 import { UserError } from "./errors.js";
+import type { GmailClient } from "./gmail.js";
 import { containsSecretLike } from "./redact.js";
 import type {
   BusinessType,
@@ -183,6 +184,11 @@ export async function loadWorkspace(cwd: string): Promise<Workspace | null> {
 export async function saveWorkspace(cwd: string, workspace: Workspace): Promise<void> {
   const dir = await ensurePrivateDir(cwd);
   await writeAtomic(path.join(dir, "workspace.json"), `${JSON.stringify(workspace, null, 2)}\n`, 0o600);
+}
+
+export async function saveGmailClient(cwd: string, installed: GmailClient): Promise<void> {
+  const dir = await ensurePrivateDir(cwd);
+  await writeAtomic(path.join(dir, "gmail-client.json"), `${JSON.stringify({ installed }, null, 2)}\n`, 0o600);
 }
 
 function stringList(value: unknown, ctx: string): string[] {

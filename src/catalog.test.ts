@@ -8,8 +8,17 @@ test("catalog references resolve and docs URLs are public https", () => {
   const catalog = loadCatalog();
   const ids = new Set(catalog.providers.map((provider) => provider.id));
   assert.ok(catalog.providers.length >= 20);
-  assert.equal(catalog.services.length, 3);
-  assert.equal(catalog.bundles.length, 3);
+  assert.equal(catalog.services.length, 1);
+  assert.equal(catalog.bundles.length, 1);
+  assert.equal(catalog.services[0]?.id, "rag");
+  assert.equal(catalog.bundles[0]?.id, "rag");
+  const ragService = catalog.services[0]!;
+  const ragBundle = catalog.bundles[0]!;
+  assert.match(ragService.label, /Ask documents/);
+  assert.match(ragService.hint, /showcase/i);
+  assert.equal(ragBundle.useCase, "RAG");
+  assert.match(ragBundle.label, /Ask documents/);
+  assert.match(ragBundle.hint, /showcase/i);
   for (const bundle of catalog.bundles) {
     for (const serviceId of bundle.serviceIds) {
       assert.ok(

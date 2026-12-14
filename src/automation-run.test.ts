@@ -12,7 +12,11 @@ import type { Workspace } from "./types.js";
 
 const catalog = loadCatalog();
 
-function workspace(businessType: Workspace["businessType"], mode: Workspace["mode"] = "quick"): Workspace {
+function workspace(
+  businessType: Workspace["businessType"],
+  mode: Workspace["mode"] = "quick",
+  services: string[] = [],
+): Workspace {
   return {
     version: 1,
     name: "Northside",
@@ -22,12 +26,12 @@ function workspace(businessType: Workspace["businessType"], mode: Workspace["mod
     updatedAt: "2026-12-13T12:00:00.000Z",
     catalogVersion: 1,
     connectors: [],
-    services: [],
+    services,
   };
 }
 
 test("inbox dry run drafts, asks records, and stops for approval", async () => {
-  const graph = templatesFor(workspace("retail"), catalog)[0];
+  const graph = templatesFor(workspace("retail", "quick", ["inbox-triage"]), catalog)[0];
   assert.ok(graph);
   let asked = "";
   const result = await dryRunGraph({
@@ -56,7 +60,7 @@ test("inbox dry run drafts, asks records, and stops for approval", async () => {
 });
 
 test("front desk dry run follows the open slot and does not call the vendor", async () => {
-  const graph = templatesFor(workspace("hospitality"), catalog)[0];
+  const graph = templatesFor(workspace("hospitality", "quick", ["agentic-frontdesk"]), catalog)[0];
   assert.ok(graph);
   const result = await dryRunGraph({
     catalog,
@@ -127,7 +131,7 @@ test("frontier dry run keeps provider reasoning out of the trace", async () => {
   const secret = parts("fw_", "live_", "reasoningkey123");
   try {
     await saveInferenceKeys(cwd, { fireworksApiKey: secret });
-    const graph = templatesFor(workspace("hospitality"), catalog)[0];
+    const graph = templatesFor(workspace("hospitality", "quick", ["agentic-frontdesk"]), catalog)[0];
     assert.ok(graph);
     const agent = graph.nodes.find((node) => node.id === "draft");
     assert.ok(agent);

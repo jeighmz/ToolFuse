@@ -370,11 +370,11 @@
       "hint": "customer email",
       "group": "software",
       "docsUrl": "https://developers.google.com/gmail/api/auth/scopes",
-      "credentialHint": "Gmail connects with Google sign-in.",
+      "credentialHint": "Set up read-only Gmail search in the wizard, then use tfai gmail triage / digest / radar.",
       "docMarkers": ["OAuth", "Gmail"],
       "auth": {
         "type": "oauth",
-        "note": "Gmail uses Google sign-in. That connection is a later phase, so this stays pending."
+        "note": "Use Google sign-in in the wizard to Connect Gmail. Access is read-only. Run reports with tfai gmail."
       }
     },
     {
