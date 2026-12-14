@@ -186,7 +186,7 @@ export async function runWizard(cwd: string): Promise<void> {
   const refresh = await loadRefresh(cwd);
   let baseline = await loadWorkspace(cwd);
 
-  p.intro("terraform4ai");
+  p.intro("ToolFuse");
   p.log.message("Connect AI to the software this business already runs.");
   p.log.message("Keys stay in .tfai/ on this machine. Press Ctrl+C anytime — nothing is written until you save.");
   const warning = catalogWarning(refresh);

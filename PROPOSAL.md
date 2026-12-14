@@ -1,13 +1,13 @@
-# terraform4ai
+# ToolFuse
 
-A small business should be able to turn on a few AI services from the software it already runs: the database, the calendar, the inbox, the card processor. terraform4ai is that ramp. It is closer to a setup wizard than to a new system of record.
+A small business should be able to turn on a few AI services from the software it already runs: the database, the calendar, the inbox, the card processor. ToolFuse is that ramp. It is closer to a setup wizard than to a new system of record.
 
 The command is `tfai`. The interaction model follows the useful parts of a guided installer such as OpenClaw: a quick path and a custom path, arrow-key menus with hints, skip without losing your place, saved keys kept on a later run, and a written plan before anything is stored.
 
 ## What a session feels like
 
 ```text
-terraform4ai
+ToolFuse
 Ramp AI onto the software this business already runs.
 Keys stay in .tfai/ on this machine. Stop with Ctrl-C and nothing is written until you save.
 

@@ -16,7 +16,7 @@ Ollama is preferred over raw llama.cpp here because one daemon serves both chat 
 ## One-time setup (needs network)
 
 ```bash
-# From the terraform4ai repo root
+# From the ToolFuse repo root
 npm install
 
 # Install Ollama from https://ollama.com if needed, then:

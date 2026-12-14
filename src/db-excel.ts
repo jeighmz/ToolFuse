@@ -51,7 +51,7 @@ async function loadWorkbook(filePath: string): Promise<WorkbookLike> {
 function resolveWorkbook(excel: unknown): new () => WorkbookLike {
   const mod = excel as { Workbook?: new () => WorkbookLike; default?: { Workbook?: new () => WorkbookLike } };
   const Workbook = mod.Workbook ?? mod.default?.Workbook;
-  if (!Workbook) throw new UserError("Excel support is not installed. Run npm install in terraform4ai and try again.");
+  if (!Workbook) throw new UserError("Excel support is not installed. Run npm install in the ToolFuse folder and try again.");
   return Workbook;
 }
 

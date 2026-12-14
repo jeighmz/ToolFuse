@@ -60,7 +60,7 @@ async function runPlan(cwd: string): Promise<void> {
     console.log(text);
     return;
   }
-  p.intro("terraform4ai · plan");
+  p.intro("ToolFuse · plan");
   p.note(text, workspace.name);
   p.outro("Next: tfai dashboard for a status board, or tfai test to check keys.");
 }
@@ -90,7 +90,7 @@ async function runDashboard(cwd: string): Promise<void> {
     return;
   }
 
-  p.intro("terraform4ai · dashboard");
+  p.intro("ToolFuse · dashboard");
   p.note(text, "Status board");
   const { url, close } = await serveAndOpenHtml(html, {
     openBrowser: true,
@@ -216,7 +216,7 @@ async function runTest(cwd: string): Promise<void> {
   const tty = Boolean(process.stdout.isTTY);
   const spin = tty ? p.spinner() : null;
   if (tty) {
-    p.intro("terraform4ai · test");
+    p.intro("ToolFuse · test");
     p.log.message("Checking the tools on file. Each check is one safe read with your key. Nothing is changed.");
   }
   spin?.start("Checking tools on file");
@@ -254,7 +254,7 @@ function runCatalogList(): void {
     console.log(text);
     return;
   }
-  p.intro("terraform4ai · catalog");
+  p.intro("ToolFuse · catalog");
   p.note(text, "What you can connect");
   p.outro("Run tfai to pick from this list.");
 }
@@ -264,7 +264,7 @@ async function runRagIngest(cwd: string, sourceDir: string | undefined): Promise
   const tty = Boolean(process.stdout.isTTY);
   const spin = tty ? p.spinner() : null;
   if (tty) {
-    p.intro("terraform4ai · rag ingest");
+    p.intro("ToolFuse · rag ingest");
     p.log.message(
       `Building a local Q&A index from ${dir}. Uses Ollama on this machine — nothing leaves this computer.`,
     );
@@ -305,7 +305,7 @@ async function runRagAsk(cwd: string, question: string | undefined): Promise<voi
   if (!q) throw new UserError('Ask a question like: tfai rag ask "your question"');
   const tty = Boolean(process.stdout.isTTY);
   const spin = tty ? p.spinner() : null;
-  if (tty) p.intro("terraform4ai · rag ask");
+  if (tty) p.intro("ToolFuse · rag ask");
   spin?.start("Looking up documents");
   let result;
   try {
@@ -343,7 +343,7 @@ async function runRagInteractive(cwd: string): Promise<void> {
       'Interactive Q&A needs a terminal. Use tfai rag ask "your question" instead.',
     );
   }
-  p.intro("terraform4ai · rag");
+  p.intro("ToolFuse · rag");
   p.log.message(
     `Local index ready (${index.chunks.length} passages, ${index.embedModel} + ${index.chatModel}). Ask a question, or press Ctrl+C to stop.`,
   );
@@ -380,7 +380,7 @@ async function runRagDemo(cwd: string): Promise<void> {
   const tty = Boolean(process.stdout.isTTY);
   const spin = tty ? p.spinner() : null;
   if (tty) {
-    p.intro("terraform4ai · rag demo");
+    p.intro("ToolFuse · rag demo");
     p.log.message("Index the sample docs, then answer one question — all on this machine with Ollama.");
   }
   spin?.start("Indexing sample docs");
@@ -435,7 +435,7 @@ async function runRagDemo(cwd: string): Promise<void> {
 
 async function runSqlSchema(cwd: string): Promise<void> {
   const tty = Boolean(process.stdout.isTTY);
-  if (tty) p.intro("terraform4ai · sql schema");
+  if (tty) p.intro("ToolFuse · sql schema");
   const dbPath = await resolveSqlitePath({ cwd });
   const schema = inspectSchema(dbPath);
   const body = renderSchemaText(schema);
@@ -452,7 +452,7 @@ async function runSqlAsk(cwd: string, question: string | undefined): Promise<voi
   if (!q) throw new UserError('Ask a question like: tfai sql ask "How many stores are there?"');
   const tty = Boolean(process.stdout.isTTY);
   const spin = tty ? p.spinner() : null;
-  if (tty) p.intro("terraform4ai · sql ask");
+  if (tty) p.intro("ToolFuse · sql ask");
   spin?.start("Turning your question into SQL");
   let result;
   try {
@@ -482,7 +482,7 @@ async function runRefresh(cwd: string, providerId: string | undefined): Promise<
   const catalog = loadCatalog();
   const tty = Boolean(process.stdout.isTTY);
   const spin = tty ? p.spinner() : null;
-  if (tty) p.intro("terraform4ai · catalog refresh");
+  if (tty) p.intro("ToolFuse · catalog refresh");
   spin?.start("Reading public docs");
   let report: RefreshReport;
   let fetched: ProviderRefresh[];

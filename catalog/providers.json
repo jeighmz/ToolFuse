@@ -51,7 +51,7 @@
       "hint": "local file",
       "group": "database",
       "docsUrl": "https://www.sqlite.org/uri.html",
-      "credentialHint": "Point at the database file. terraform4ai stores the path, not a copy of the file.",
+      "credentialHint": "Point at the database file. ToolFuse stores the path, not a copy of the file.",
       "docMarkers": ["URI filename"],
       "auth": {
         "type": "fields",
@@ -198,7 +198,7 @@
       "hint": "spreadsheet file",
       "group": "database",
       "docsUrl": "https://support.microsoft.com/en-us/excel",
-      "credentialHint": "Point at the .xlsx workbook on this machine. terraform4ai stores the path, not a copy of the file.",
+      "credentialHint": "Point at the .xlsx workbook on this machine. ToolFuse stores the path, not a copy of the file.",
       "docMarkers": ["workbook"],
       "auth": {
         "type": "fields",

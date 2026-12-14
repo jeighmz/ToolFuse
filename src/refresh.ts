@@ -7,7 +7,7 @@ import type { Catalog, Provider, ProviderRefresh, RefreshReport } from "./types.
 // Reads public provider documentation and records which credential names and
 // auth markers are still documented. It never signs in and never stores secret values.
 
-const USER_AGENT = "terraform4ai-catalog/0.1 (+public-docs-refresh)";
+const USER_AGENT = "toolfuse-catalog/0.1 (+public-docs-refresh)";
 const ENV_NAME = /\b([A-Z][A-Z0-9_]{6,40})\b/g;
 const INTERESTING = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|_SID|_URL|_DSN|_PWD)$/;
 const ENV_STOP = new Set([

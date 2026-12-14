@@ -75,7 +75,8 @@ const workspace: Workspace = {
 test("dashboard HTML shows bundles without secrets", () => {
   const html = renderDashboardHtml(workspace, catalog);
   assert.match(html, /<!DOCTYPE html>/);
-  assert.match(html, /Northside Dental/);
+  assert.match(html, /<title>Northside Dental · ToolFuse<\/title>/);
+  assert.match(html, /class="brand">.*ToolFuse<\/p>/);
   assert.match(html, /RAG/);
   assert.match(html, /class="pill">Ready<\/span>/);
   assert.match(html, /class="entry ready"/);
