@@ -9,7 +9,6 @@ const databaseUrl = parts("postgres", "://", "app", ":", "super", "secret", "pas
 
 const catalog: Catalog = {
   version: 1,
-  bundles: [],
   providers: [
     {
       id: "postgres",

@@ -91,7 +91,7 @@ Exit: every provider in the menu comes back confirmed, drifted, inconclusive, or
 - OAuth providers: still reported as sign-in later.
 - Staged AI services: pass only when the tools they need also pass. The service runtime itself still turns on in a later apply step.
 
-`tfai dashboard` groups catalog services into use-case bundles (RAG, Agents, Inbox) and shows which bundles are ready and what each is missing.
+`tfai dashboard` opens the local ETL, database configuration, and query workspaces (Ask documents / Ask database), with RAG as the showcase.
 
 A failed check stays failed. The command does not try a different provider, and it does not mark a bad key as ready. Services whose needs are still unmet stay staged and off.
 

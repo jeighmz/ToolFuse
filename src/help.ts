@@ -39,7 +39,7 @@ Run any of these to see this guide again: tfai help · tfai --help · tfai -h
         tldrLine("tfai", "Guided setup wizard"),
         tldrLine("tfai onboard", "Same as tfai"),
         tldrLine("tfai plan", "Status of tools and AI"),
-        tldrLine("tfai dashboard", "Terminal + local browser board"),
+        tldrLine("tfai dashboard", "Local ETL, database, query, RAG"),
         tldrLine("tfai gmail triage", "Group inbox threads by intent"),
         tldrLine("tfai gmail digest", "Last 24 hours, actions and deadlines"),
         tldrLine("tfai gmail radar", "Find quiet threads and open questions"),
@@ -109,11 +109,10 @@ Requires a workspace from "tfai" first.`,
       ) +
         cmd(
           "tfai dashboard",
-          `Shows RAG bundle status in the terminal, then opens a local browser
-page on this computer at http://127.0.0.1:… and saves a copy as
-.tfai/dashboard.html. Nothing is published to the internet.
-The Overview page is the product surface: ETL loading (connect a vector store
-and ingest documents), database configuration, and the query workspace.
+          `Opens a local browser page on this computer at http://127.0.0.1:… and
+saves a copy as .tfai/dashboard.html. Nothing is published to the internet.
+The page is the product surface: ETL loading (connect a vector store and
+ingest documents), database configuration, and the query workspace.
 Ask documents (RAG) is the retained showcase — use query workspace → Ask
 documents. Ask database and Run SELECT share that same query workspace.
 Leave the terminal open while you look; press Ctrl+C to stop the local page.
@@ -303,7 +302,7 @@ Data management and analytics — ETL, database config, query, and RAG (Ask docu
 Quick commands
   tfai                 Start or update your plan
   tfai plan            Show what is connected and what is waiting
-  tfai dashboard       Terminal + local browser (query workspace · Ask documents)
+  tfai dashboard       Local browser (ETL · database · query · Ask documents)
   tfai gmail triage    Sort inbox conversations by intent
   tfai gmail digest    Brief for the last 24 hours
   tfai gmail radar     Follow-ups and local reply suggestions

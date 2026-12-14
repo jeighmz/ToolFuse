@@ -56,6 +56,7 @@ test("renderHelp frames Ask documents as the retained RAG showcase on the query 
   assert.match(text, /ETL loading \(connect a vector store/);
   assert.match(text, /Ask documents is ToolFuse's retained showcase/);
   assert.match(text, /Same capability as query workspace → Ask documents/);
+  assert.doesNotMatch(text, /bundle status|Account, readiness|AI jobs/);
 });
 
 test("usage stays short and points at full help", () => {
