@@ -1,0 +1,226 @@
+{
+  "export": {
+    "source": "Ridgeway Outfitters helpdesk knowledge base",
+    "format_version": 3,
+    "exported_by": "kb-sync-bot",
+    "created_at": "2026-11-30T14:02:11Z",
+    "notes": "Raw CMS export. Some fields are empty or null; HTML fragments were not stripped."
+  },
+  "products": [
+    {
+      "id": "prd_8841",
+      "sku": "RW-TH-M-100",
+      "name": "Trailhead Mid Waterproof Hiker",
+      "category": "Hiking boots",
+      "fit": {
+        "sizing": "Runs about a half size small. Most customers size up 0.5 from their sneaker size.",
+        "width_options": ["Regular (D)", "Wide (2E)"],
+        "break_in": "Light break-in of roughly 10–15 miles; wear around the house first."
+      },
+      "materials": {
+        "upper": "Full-grain leather with nylon mesh panels",
+        "membrane": "RidgeDry waterproof-breathable liner",
+        "outsole": "Vibram Megagrip rubber",
+        "midsole": "Dual-density EVA"
+      },
+      "care": [
+        "Brush off dried mud with a soft brush; never put boots in a washing machine.",
+        "Air-dry at room temperature away from heaters, campfires, or hair dryers — direct heat cracks leather and delaminates the sole.",
+        "Re-treat the leather with a water-based waterproofing spray every 3–4 months of regular use.",
+        "Remove insoles after wet hikes and stuff the boot with newspaper to speed drying."
+      ],
+      "warranty_months": 24,
+      "resoleable": true,
+      "price_usd": "189.00",
+      "updated_at": "2026-10-02T09:15:00Z"
+    },
+    {
+      "id": "prd_8842",
+      "sku": "RW-CR-LOW-220",
+      "name": "Canyon Runner Trail Shoe",
+      "category": "Trail running",
+      "fit": {
+        "sizing": "True to size. Roomy toe box; narrow-footed runners may prefer to lace with a heel lock.",
+        "width_options": ["Regular (D)"],
+        "break_in": null
+      },
+      "materials": {
+        "upper": "Engineered recycled mesh",
+        "membrane": "",
+        "outsole": "Sticky rubber with 5mm lugs",
+        "midsole": "Supercritical foam, 6mm drop"
+      },
+      "care": [
+        "Hand wash with mild soap and cold water.",
+        "Do not tumble dry. Expect the midsole to lose cushioning after 400–500 miles."
+      ],
+      "warranty_months": 12,
+      "resoleable": false,
+      "price_usd": 139,
+      "updated_at": "2026-08-19T17:40:22Z"
+    },
+    {
+      "id": "prd_8850",
+      "sku": "RW-SUM-SAN-05",
+      "name": "Summit Sport Sandal",
+      "category": "Sandals",
+      "fit": {
+        "sizing": "Whole sizes only. Half sizes should size down.",
+        "width_options": ["Adjustable straps"]
+      },
+      "materials": {
+        "upper": "Polyester webbing straps with hook-and-loop closure",
+        "footbed": "Antimicrobial-treated EVA"
+      },
+      "care": [
+        "Machine wash cold on gentle cycle inside a mesh laundry bag; air-dry only.",
+        "To remove odor, soak the footbed in a 1:4 mix of white vinegar and water for 20 minutes."
+      ],
+      "warranty_months": 12,
+      "resoleable": false,
+      "price_usd": "74.50"
+    },
+    {
+      "id": "prd_8861",
+      "sku": "RW-WC-STL-900",
+      "name": "Workline Composite Toe Boot",
+      "category": "Work & safety",
+      "fit": {
+        "sizing": "True to size; composite toe cap adds no extra weight compared to steel and is not magnetic.",
+        "width_options": ["Regular (D)", "Wide (2E)", "Extra wide (4E)"]
+      },
+      "materials": {
+        "upper": "Oil-tanned leather",
+        "toe": "Composite safety toe, ASTM F2413-18 rated",
+        "outsole": "Slip- and oil-resistant rubber, electrical hazard (EH) rated"
+      },
+      "care": [
+        "Condition leather monthly in heavy-use environments.",
+        "<b>Replace immediately</b> if the toe cap has absorbed a significant impact, even if no damage is visible."
+      ],
+      "warranty_months": 12,
+      "resoleable": true,
+      "price_usd": "215.00"
+    }
+  ],
+  "programs": {
+    "resole": {
+      "title": "Ridgeway Resole Program",
+      "eligibility": "Any boot marked resoleable, purchased from Ridgeway at any time. Uppers must be structurally sound with no tears through the leather.",
+      "cost": "$95 flat for a full resole, including a new rand and midsole when needed. Return shipping in the contiguous US is included.",
+      "turnaround": "4–6 weeks from the day we receive the boots.",
+      "how_to": "<p>Start a request at the warranty desk or email <a href='mailto:warranty@ridgeway.example'>warranty@ridgeway.example</a> with the SKU and photos of the outsole.</p>"
+    },
+    "warranty": {
+      "title": "Manufacturing defect warranty",
+      "covers": [
+        "Seam failure or stitching that unravels under normal use",
+        "Sole separation (delamination) not caused by heat damage",
+        "Waterproof membrane leaks in the first 12 months on boots with a RidgeDry liner",
+        "Broken eyelets or speed hooks"
+      ],
+      "does_not_cover": [
+        "Normal outsole wear or worn-down lugs",
+        "Heat damage from drying boots near a fire or heater",
+        "Damage from pets, chemicals, or improper care",
+        "Cosmetic scuffs and creasing"
+      ],
+      "remedy": "Repair, replacement with the same or comparable model, or store credit at Ridgeway's discretion. A receipt or order number is required; without proof of purchase, the warranty period is counted from the manufacture date printed inside the tongue.",
+      "claim_window_note": "The warranty length depends on the product: 24 months for Trailhead hikers, 12 months for most other footwear."
+    },
+    "recycling": {
+      "title": "Sole Second Life",
+      "summary": "Drop off any brand of worn-out athletic or hiking shoes at the Boulder flagship. Each pair earns a $10 coupon toward a new pair (limit 2 coupons per visit). Shoes in wearable condition are donated; the rest are ground into playground surfacing.",
+      "accepted": ["Athletic shoes", "Hiking boots", "Trail runners"],
+      "not_accepted": ["Ski boots", "Heels", "Shoes with metal cleats"]
+    }
+  },
+  "support_tickets": [
+    {
+      "ticket_id": "T-20931",
+      "channel": "email",
+      "status": "resolved",
+      "tags": ["warranty", "trailhead", "leak"],
+      "messages": [
+        {
+          "from": "customer",
+          "body": "Bought Trailhead Mids in March. My left boot is letting water in around the little toe after a creek crossing. Is that covered??"
+        },
+        {
+          "from": "agent",
+          "body": "Sorry about the wet socks! Membrane leaks within the first 12 months are covered on RidgeDry boots. Please send a photo and your order number and we'll ship a replacement pair once we confirm the defect. No need to return the leaking pair first."
+        }
+      ],
+      "resolution": "Replacement shipped under warranty; leaking pair not required back.",
+      "timestamp": "2026-06-14T11:22:09Z"
+    },
+    {
+      "ticket_id": "T-21107",
+      "channel": "chat",
+      "status": "resolved",
+      "tags": ["sizing", "canyon-runner"],
+      "messages": [
+        {
+          "from": "customer",
+          "body": "I wear a 10 in the Trailhead. what size Canyon Runner should I get"
+        },
+        {
+          "from": "agent",
+          "body": "Trailhead runs a half size small, so if a 10 fits you there your true size is likely 9.5. Canyon Runner is true to size, so a 9.5 is our recommendation."
+        }
+      ],
+      "resolution": "Customer ordered 9.5.",
+      "timestamp": "2026-07-02T19:05:44Z"
+    },
+    {
+      "ticket_id": "T-21388",
+      "channel": "phone",
+      "status": "closed_no_action",
+      "tags": ["warranty", "heat-damage"],
+      "messages": [
+        {
+          "from": "agent",
+          "body": "Caller reports sole peeling on Trailhead Mids after drying them next to a woodstove overnight. Explained heat damage is excluded from the warranty. Offered the $95 resole instead since the uppers are intact."
+        }
+      ],
+      "resolution": null,
+      "timestamp": "2026-09-21T15:48:00Z"
+    },
+    {
+      "ticket_id": "T-21502",
+      "channel": "email",
+      "status": "open",
+      "tags": [],
+      "messages": [
+        {
+          "from": "customer",
+          "body": "Do Workline boots set off airport metal detectors? I fly for work every week."
+        },
+        {
+          "from": "agent",
+          "body": "The Workline uses a composite toe, not steel, so it is non-magnetic and typically does not trigger metal detectors. The shank is also non-metallic."
+        }
+      ],
+      "resolution": "",
+      "timestamp": "2026-11-28T08:30:12Z"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Can I return boots after the resole?",
+      "a": "No. Resoled boots are repaired goods and cannot be returned or exchanged. The new sole carries a 6-month workmanship guarantee."
+    },
+    {
+      "q": "Do you stretch boots?",
+      "a": "Yes — the Boulder flagship offers free boot stretching for width (not length) on leather boots bought from Ridgeway. Allow 48 hours."
+    },
+    {
+      "q": "¿Tienen tallas para mujer en el Trailhead?",
+      "a": "Sí. El Trailhead Mid viene en tallas de mujer del 5 al 11, con medias tallas hasta el 10."
+    },
+    {
+      "q": "How often should I replace running shoes?",
+      "a": "Every 400–500 miles, or sooner if you notice new aches or the midsole creases deeply."
+    }
+  ]
+}

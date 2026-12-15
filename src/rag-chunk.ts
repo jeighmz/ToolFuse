@@ -1,8 +1,20 @@
+import type { DocElement, NormalizedDocument } from "./rag-normalize.js";
+
 export type TextChunk = {
   id: string;
   source: string;
   text: string;
   index: number;
+  /** Heading breadcrumb used when embedding (Markdown / HTML / PDF). */
+  headingPath?: string;
+  /** Exact string sent to the embedding model (may include heading context). */
+  embedText?: string;
+  /** PDF section chunk metadata. Pages are 1-based when the layout parser found them. */
+  title?: string;
+  section?: string;
+  pageStart?: number;
+  pageEnd?: number;
+  wordCount?: number;
 };
 
 export type ChunkOptions = {
@@ -126,6 +138,242 @@ function chunkWithOverlap(source: string, text: string, size: number, overlap: n
   }
 
   return chunks;
+}
+
+/**
+ * Structure-aware chunking over a normalized document.
+ * Heading sections stay together; CSV/JSON records become one embed unit each;
+ * plain / PDF text falls back to overlapping sentence chunks.
+ */
+export function chunkNormalizedDocument(
+  doc: NormalizedDocument,
+  options: ChunkOptions = {},
+): TextChunk[] {
+  const format = doc.format;
+  if (format === "csv" || format === "json") {
+    return chunkRecords(doc, options);
+  }
+  if (format === "pdf") {
+    return chunkPdfSections(doc);
+  }
+  if (format === "md" || format === "markdown" || format === "html" || format === "htm") {
+    return chunkByHeadings(doc, options);
+  }
+  return finalizeEmbedText(chunkText(doc.source, doc.extractedText || "", options));
+}
+
+const PDF_TARGET_WORDS = 300;
+const PDF_MAX_WORDS = 400;
+const PDF_SENTENCE_OVERLAP = 1;
+
+/**
+ * Section first, then sentences. A section under 400 words stays whole.
+ * Longer sections split near 300 words with one sentence of overlap.
+ */
+function chunkPdfSections(doc: NormalizedDocument): TextChunk[] {
+  const sections = groupByHeadingPath(doc.elements);
+  if (sections.length === 0) {
+    return finalizeEmbedText(chunkText(doc.source, doc.extractedText || ""));
+  }
+  const chunks: TextChunk[] = [];
+  let index = 0;
+  for (const section of sections) {
+    const body = section.body.trim();
+    if (!body) continue;
+    const path = section.path.filter(Boolean).join(" > ");
+    const pieces = chunkBySentences(body, PDF_TARGET_WORDS, PDF_MAX_WORDS, PDF_SENTENCE_OVERLAP);
+    for (const text of pieces) {
+      const preface = [
+        doc.title ? `Document: ${doc.title}` : "",
+        path ? `Section: ${path}` : "",
+      ].filter(Boolean).join("\n");
+      const embedText = preface ? `${preface}\n\n${text}` : text;
+      chunks.push({
+        id: `${doc.source}#${index}`,
+        source: doc.source,
+        text,
+        embedText,
+        headingPath: path || undefined,
+        title: doc.title,
+        section: path || undefined,
+        pageStart: section.pageStart,
+        pageEnd: section.pageEnd,
+        wordCount: wordCount(text),
+        index,
+      });
+      index += 1;
+    }
+  }
+  return chunks;
+}
+
+export function chunkBySentences(
+  text: string,
+  targetWords = PDF_TARGET_WORDS,
+  maxWords = PDF_MAX_WORDS,
+  overlapSentences = PDF_SENTENCE_OVERLAP,
+): string[] {
+  const trimmed = text.replace(/\s+/g, " ").trim();
+  if (!trimmed) return [];
+  if (wordCount(trimmed) <= maxWords) return [trimmed];
+
+  const sentences = trimmed.split(/(?<=[.!?])\s+(?=[A-Z(“"])/).map((sentence) => sentence.trim()).filter(Boolean);
+  if (sentences.length <= 1) return wordWindows(trimmed, targetWords);
+
+  const chunks: string[] = [];
+  let buf: string[] = [];
+  const count = () => wordCount(buf.join(" "));
+  for (const sentence of sentences) {
+    if (buf.length > 0 && count() >= targetWords * 0.6 && count() + wordCount(sentence) > targetWords) {
+      chunks.push(buf.join(" "));
+      buf = buf.slice(-overlapSentences);
+    }
+    buf.push(sentence);
+  }
+  if (buf.length > 0) {
+    const tail = buf.join(" ");
+    const previous = chunks[chunks.length - 1];
+    if (previous === tail) return chunks;
+    chunks.push(tail);
+  }
+  return chunks.filter((chunk) => chunk.trim().length > 0);
+}
+
+function wordWindows(text: string, targetWords: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += targetWords) {
+    out.push(words.slice(i, i + targetWords).join(" "));
+  }
+  return out;
+}
+
+function wordCount(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function finalizeEmbedText(chunks: TextChunk[]): TextChunk[] {
+  return chunks.map((chunk) => ({
+    ...chunk,
+    embedText: chunk.embedText ?? chunk.text,
+  }));
+}
+
+function chunkRecords(doc: NormalizedDocument, options: ChunkOptions): TextChunk[] {
+  const size = options.size ?? DEFAULT_SIZE;
+  const records = doc.elements.filter((el) => el.kind === "record" || el.kind === "paragraph" || el.kind === "list_item");
+  if (records.length === 0) {
+    return finalizeEmbedText(chunkText(doc.source, doc.extractedText, options));
+  }
+
+  // One semantic object / row per chunk (split only when a single record is huge).
+  const chunks: TextChunk[] = [];
+  let index = 0;
+  for (const el of records) {
+    const piece = el.text.trim();
+    if (!piece) continue;
+    if (piece.length <= size) {
+      chunks.push({
+        id: `${doc.source}#${index}`,
+        source: doc.source,
+        text: piece,
+        embedText: piece,
+        index,
+      });
+      index += 1;
+      continue;
+    }
+    for (const part of chunkText(`${doc.source}#${index}`, piece, options)) {
+      chunks.push({
+        id: `${doc.source}#${index}`,
+        source: doc.source,
+        text: part.text,
+        embedText: part.text,
+        index,
+      });
+      index += 1;
+    }
+  }
+  return chunks;
+}
+
+function chunkByHeadings(doc: NormalizedDocument, options: ChunkOptions): TextChunk[] {
+  const size = options.size ?? DEFAULT_SIZE;
+  const overlap = options.overlap ?? DEFAULT_OVERLAP;
+  const sections = groupByHeadingPath(doc.elements);
+  if (sections.length === 0) {
+    return finalizeEmbedText(chunkText(doc.source, doc.extractedText, options));
+  }
+
+  const chunks: TextChunk[] = [];
+  let index = 0;
+  for (const section of sections) {
+    const body = section.body.trim();
+    if (!body) continue;
+    const path = section.path.filter(Boolean).join(" > ");
+    const bodies =
+      body.length <= size
+        ? [body]
+        : chunkText(`${doc.source}:${path}`, body, { size, overlap }).map((piece) => piece.text);
+    for (const text of bodies) {
+      const embedText = path ? `${path}\n${text}` : text;
+      chunks.push({
+        id: `${doc.source}#${index}`,
+        source: doc.source,
+        text,
+        embedText,
+        headingPath: path || undefined,
+        index,
+      });
+      index += 1;
+    }
+  }
+  return chunks;
+}
+
+function groupByHeadingPath(elements: DocElement[]): Array<{
+  path: string[];
+  body: string;
+  pageStart?: number;
+  pageEnd?: number;
+}> {
+  const sections: Array<{ path: string[]; body: string; pageStart?: number; pageEnd?: number }> = [];
+  const stack: string[] = [];
+  let body: string[] = [];
+  let pageStart: number | undefined;
+  let pageEnd: number | undefined;
+
+  const notePage = (page?: number) => {
+    if (!page) return;
+    pageStart = pageStart === undefined ? page : Math.min(pageStart, page);
+    pageEnd = pageEnd === undefined ? page : Math.max(pageEnd, page);
+  };
+
+  const flush = () => {
+    if (body.length === 0) return;
+    sections.push({ path: [...stack], body: body.join("\n\n"), pageStart, pageEnd });
+    body = [];
+    pageStart = undefined;
+    pageEnd = undefined;
+  };
+
+  for (const el of elements) {
+    if (el.kind === "heading") {
+      flush();
+      stack.length = Math.max(0, el.level - 1);
+      stack[el.level - 1] = el.text;
+      stack.length = el.level;
+      notePage(el.page);
+      continue;
+    }
+    notePage(el.page);
+    if (el.kind === "list_item") body.push(`- ${el.text}`);
+    else body.push(el.text);
+  }
+  flush();
+  return sections;
 }
 
 /** Cosine similarity between two equal-length vectors. */

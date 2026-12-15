@@ -224,7 +224,7 @@ export function renderDashboardHtml(
 
   const etlIngestCard = `<section class="etl-ingest" id="etl-ingest" data-panel="etl-ingest" aria-label="Document ingestion">
   <h4 class="vector-connect-title">Load documents</h4>
-  <p class="vector-connect-hint">Drag PDFs, Markdown, text, HTML, CSV, or JSON onto the zone, or paste a document URL. Files are parsed, chunked, embedded, and indexed into the active Elasticsearch store.</p>
+  <p class="vector-connect-hint">PDF → Markdown → section chunks → embed → Elasticsearch. Drop PDF, Markdown, text, HTML, CSV, or JSON (or paste a URL). Preview shows the extracted structure beside the chunks that will be embedded.</p>
   <div id="etl-dropzone" class="etl-dropzone" tabindex="0" role="button" aria-label="Drop documents to ingest">
     <p>Drop documents here</p>
     <p class="muted">PDF, Markdown, text, HTML, CSV, JSON</p>
@@ -234,10 +234,21 @@ export function renderDashboardHtml(
     <label class="rag-label" for="etl-url">Document or collection URL</label>
     <div class="rag-row">
       <input id="etl-url" name="url" type="url" autocomplete="off" placeholder="https://example.com/policy.pdf" />
+    </div>
+    <div class="etl-ingest-actions">
+      <button type="button" id="etl-preview-submit" class="ghost">Preview chunks</button>
       <button type="submit" id="etl-ingest-submit">Ingest</button>
     </div>
   </form>
   <div id="etl-ingest-progress" class="etl-ingest-progress" role="status" aria-live="polite" hidden></div>
+  <div id="etl-chunk-preview" class="etl-chunk-preview" data-panel="etl-chunk-preview" hidden>
+    <div class="etl-chunk-preview-head">
+      <h5 class="etl-chunk-preview-title">Chunk and embed preview</h5>
+      <p id="etl-chunk-preview-meta" class="etl-chunk-preview-meta"></p>
+    </div>
+    <ol id="etl-pipeline-steps" class="etl-pipeline-steps" aria-label="Ingest pipeline stages"></ol>
+    <div id="etl-chunk-preview-docs" class="etl-chunk-preview-docs"></div>
+  </div>
   <div id="etl-ingest-results" class="etl-ingest-results" role="status" aria-live="polite" hidden>
     <p id="etl-ingest-summary" class="etl-ingest-summary"></p>
     <ul id="etl-ingest-document-list" class="etl-ingest-document-list" data-panel="etl-ingest-documents" aria-label="Ingested documents" hidden></ul>
@@ -968,6 +979,181 @@ export function renderDashboardHtml(
       letter-spacing: 0;
       text-transform: none;
     }
+    .etl-ingest-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .etl-ingest-actions .ghost,
+    #etl-preview-submit.ghost {
+      margin: 0;
+      padding: 8px 14px;
+      min-height: 36px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-control);
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .etl-ingest-actions #etl-ingest-submit {
+      margin: 0;
+      padding: 8px 14px;
+      min-height: 36px;
+      border: 1px solid color-mix(in srgb, #ededed 14%, transparent);
+      border-radius: var(--radius-control);
+      background: #ededed;
+      color: #141415;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .etl-chunk-preview {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-card);
+      background: var(--bg);
+    }
+    .etl-chunk-preview[hidden] { display: none; }
+    .etl-chunk-preview-head {
+      display: grid;
+      gap: 4px;
+      margin: 0 0 12px;
+    }
+    .etl-chunk-preview-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .etl-chunk-preview-meta {
+      margin: 0;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 16px;
+    }
+    .etl-pipeline-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      list-style: none;
+      margin: 0 0 16px;
+      padding: 0;
+    }
+    .etl-pipeline-steps li {
+      margin: 0;
+      padding: 4px 8px;
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      background: var(--bg-raised);
+      color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .etl-chunk-preview-docs {
+      display: grid;
+      gap: 16px;
+    }
+    .etl-preview-doc {
+      display: grid;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .etl-preview-doc:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .etl-preview-doc-head {
+      display: grid;
+      gap: 4px;
+    }
+    .etl-preview-doc-name {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: var(--mono);
+      word-break: break-all;
+    }
+    .etl-preview-doc-strategy {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 12px;
+      line-height: 18px;
+    }
+    .etl-preview-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .etl-preview-split { grid-template-columns: 1fr; }
+    }
+    .etl-preview-pane {
+      min-width: 0;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-control);
+      background: var(--bg-raised);
+      overflow: hidden;
+    }
+    .etl-preview-pane-label {
+      margin: 0;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .etl-preview-pane-body {
+      margin: 0;
+      padding: 10px;
+      max-height: 280px;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .etl-preview-chunks {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      display: grid;
+      gap: 8px;
+      max-height: 280px;
+      overflow: auto;
+    }
+    .etl-preview-chunk {
+      margin: 0;
+      padding: 8px;
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+    .etl-preview-chunk-meta {
+      margin: 0 0 6px;
+      color: var(--orange);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .etl-preview-chunk-text {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+    }
     .vector-grid {
       display: grid;
       grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
@@ -1196,7 +1382,24 @@ export function renderDashboardHtml(
     }
     .rag-results .sources ul {
       margin: 8px 0 0;
-      padding-left: 18px;
+      padding: 0;
+      list-style: none;
+    }
+    .rag-results .sources li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      margin: 6px 0 0;
+    }
+    .rag-results .source-name {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .rag-results .source-score {
+      flex: none;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
     }
     .sql-card {
       margin-top: 16px;
@@ -1587,8 +1790,21 @@ export function renderDashboardHtml(
                 wrap.appendChild(document.createTextNode("Sources used"));
                 var list = document.createElement("ul");
                 sources.forEach(function (source) {
+                  var name = source && typeof source === "object"
+                    ? String(source.source || "")
+                    : String(source);
+                  var score = source && typeof source === "object" ? Number(source.score) : NaN;
                   var item = document.createElement("li");
-                  item.textContent = String(source);
+                  var nameNode = document.createElement("span");
+                  nameNode.className = "source-name";
+                  nameNode.textContent = name;
+                  item.appendChild(nameNode);
+                  if (isFinite(score)) {
+                    var scoreNode = document.createElement("span");
+                    scoreNode.className = "source-score";
+                    scoreNode.textContent = "relevancy " + score.toFixed(3);
+                    item.appendChild(scoreNode);
+                  }
                   list.appendChild(item);
                 });
                 wrap.appendChild(list);
@@ -1945,7 +2161,140 @@ export function renderDashboardHtml(
       function queueIngestFiles(fileList) {
         if (!fileList || !fileList.length) return;
         for (var i = 0; i < fileList.length; i += 1) pendingIngestFiles.push(fileList[i]);
-        showEtlProgress(pendingIngestFiles.length + " file(s) ready. Click Ingest or add a URL.", false);
+        showEtlProgress(pendingIngestFiles.length + " file(s) ready. Preview chunks, or ingest into the active store.", false);
+      }
+      function hideChunkPreview() {
+        var preview = document.getElementById("etl-chunk-preview");
+        if (preview) preview.hidden = true;
+      }
+      function renderChunkPreview(body) {
+        var preview = document.getElementById("etl-chunk-preview");
+        var meta = document.getElementById("etl-chunk-preview-meta");
+        var steps = document.getElementById("etl-pipeline-steps");
+        var docs = document.getElementById("etl-chunk-preview-docs");
+        if (!preview || !docs) return;
+        preview.hidden = false;
+        var documents = Array.isArray(body.documents) ? body.documents : [];
+        if (meta) {
+          meta.textContent =
+            String(body.totalChunks || 0) +
+            " chunk(s) · embed model " +
+            String(body.embedModel || "nomic-embed-text");
+        }
+        if (steps) {
+          steps.innerHTML = "";
+          var pipeline = documents[0] && Array.isArray(documents[0].pipeline) ? documents[0].pipeline : [];
+          pipeline.forEach(function (step) {
+            var li = document.createElement("li");
+            li.textContent = String(step);
+            steps.appendChild(li);
+          });
+        }
+        docs.innerHTML = "";
+        documents.forEach(function (doc) {
+          var card = document.createElement("article");
+          card.className = "etl-preview-doc";
+          card.setAttribute("data-preview-source", String(doc.source || ""));
+
+          var head = document.createElement("div");
+          head.className = "etl-preview-doc-head";
+          var name = document.createElement("p");
+          name.className = "etl-preview-doc-name";
+          name.textContent = String(doc.source || "document");
+          head.appendChild(name);
+          var strategy = document.createElement("p");
+          strategy.className = "etl-preview-doc-strategy";
+          var s = doc.strategy || {};
+          strategy.textContent =
+            "Normalize: " +
+            String(s.normalizeInto || "text") +
+            " · Chunk: " +
+            String(s.chunking || "overlap") +
+            " · Concern: " +
+            String(s.concern || "quality");
+          head.appendChild(strategy);
+          card.appendChild(head);
+
+          var split = document.createElement("div");
+          split.className = "etl-preview-split";
+
+          var left = document.createElement("div");
+          left.className = "etl-preview-pane";
+          left.setAttribute("data-preview-pane", "current");
+          var leftLabel = document.createElement("p");
+          leftLabel.className = "etl-preview-pane-label";
+          leftLabel.textContent = "Extracted document structure";
+          left.appendChild(leftLabel);
+          var leftBody = document.createElement("pre");
+          leftBody.className = "etl-preview-pane-body";
+          leftBody.textContent = String(doc.currentText || "");
+          left.appendChild(leftBody);
+          split.appendChild(left);
+
+          var right = document.createElement("div");
+          right.className = "etl-preview-pane";
+          right.setAttribute("data-preview-pane", "embedded");
+          var rightLabel = document.createElement("p");
+          rightLabel.className = "etl-preview-pane-label";
+          rightLabel.textContent = "Chunks ready to embed";
+          right.appendChild(rightLabel);
+          var list = document.createElement("ul");
+          list.className = "etl-preview-chunks";
+          (Array.isArray(doc.chunks) ? doc.chunks : []).forEach(function (chunk) {
+            var item = document.createElement("li");
+            item.className = "etl-preview-chunk";
+            item.setAttribute("data-chunk-index", String(chunk.index));
+            var chunkMeta = document.createElement("p");
+            chunkMeta.className = "etl-preview-chunk-meta";
+            var words = typeof chunk.wordCount === "number"
+              ? chunk.wordCount
+              : String(chunk.text || "").trim().split(/\s+/).filter(Boolean).length;
+            var pages = "";
+            if (chunk.pageStart) {
+              pages = !chunk.pageEnd || chunk.pageStart === chunk.pageEnd
+                ? " · Page " + String(chunk.pageStart)
+                : " · Pages " + String(chunk.pageStart) + "–" + String(chunk.pageEnd);
+            }
+            chunkMeta.textContent =
+              "#" +
+              String(chunk.index) +
+              " · " +
+              String(words) +
+              " words" +
+              (chunk.headingPath ? " · Section: " + String(chunk.headingPath) : "") +
+              pages;
+            item.appendChild(chunkMeta);
+            var chunkText = document.createElement("pre");
+            chunkText.className = "etl-preview-chunk-text";
+            chunkText.textContent = String(chunk.embedText || chunk.text || "");
+            item.appendChild(chunkText);
+            list.appendChild(item);
+          });
+          right.appendChild(list);
+          split.appendChild(right);
+
+          card.appendChild(split);
+          docs.appendChild(card);
+        });
+      }
+      function collectIngestPayload() {
+        var url = ((document.getElementById("etl-url") || {}).value || "").trim();
+        if (!url && pendingIngestFiles.length === 0) {
+          return Promise.reject(new Error("Drop a document or paste a URL first."));
+        }
+        return Promise.all(
+          pendingIngestFiles.map(function (file) {
+            return fileToBase64(file).then(function (contentBase64) {
+              return {
+                fileName: file.name,
+                contentType: file.type || "",
+                contentBase64: contentBase64,
+              };
+            });
+          }),
+        ).then(function (files) {
+          return { url: url || undefined, files: files };
+        });
       }
       var etlDrop = document.getElementById("etl-dropzone");
       var etlFileInput = document.getElementById("etl-file-input");
@@ -1972,35 +2321,57 @@ export function renderDashboardHtml(
           if (etlFileInput.files) queueIngestFiles(etlFileInput.files);
         });
       }
+      var etlPreviewBtn = document.getElementById("etl-preview-submit");
+      if (etlPreviewBtn) {
+        etlPreviewBtn.addEventListener("click", function () {
+          var previewBtn = etlPreviewBtn;
+          previewBtn.disabled = true;
+          showEtlProgress("Building chunk preview…", false);
+          collectIngestPayload()
+            .then(function (payload) {
+              return fetch("/api/rag/ingest/preview", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(payload),
+              }).then(function (response) {
+                return response.json().then(function (body) {
+                  return { ok: response.ok, body: body };
+                });
+              });
+            })
+            .then(function (payload) {
+              if (!payload.ok) {
+                hideChunkPreview();
+                showEtlProgress(payload.body && payload.body.error ? String(payload.body.error) : "Preview failed.", true);
+                return;
+              }
+              renderChunkPreview(payload.body || {});
+              showEtlProgress("Preview ready. Compare extracted text with embed chunks, then ingest when ready.", false);
+            })
+            .catch(function (err) {
+              hideChunkPreview();
+              var message = err && err.message ? String(err.message) : "Could not reach the dashboard server.";
+              showEtlProgress(message, true);
+            })
+            .finally(function () {
+              previewBtn.disabled = false;
+            });
+        });
+      }
       var etlForm = document.getElementById("etl-ingest-form");
       if (etlForm) {
         etlForm.addEventListener("submit", function (event) {
           event.preventDefault();
           var submit = document.getElementById("etl-ingest-submit");
-          var url = ((document.getElementById("etl-url") || {}).value || "").trim();
-          if (!url && pendingIngestFiles.length === 0) {
-            showEtlProgress("Drop a document or paste a URL first.", true);
-            return;
-          }
           if (submit) submit.disabled = true;
           showEtlProgress("Preparing ingestion…", false);
-          Promise.all(
-            pendingIngestFiles.map(function (file) {
-              return fileToBase64(file).then(function (contentBase64) {
-                return {
-                  fileName: file.name,
-                  contentType: file.type || "",
-                  contentBase64: contentBase64,
-                };
-              });
-            }),
-          )
-            .then(function (files) {
+          collectIngestPayload()
+            .then(function (payload) {
               showEtlProgress("Uploading to ingest pipeline…", false);
               return fetch("/api/rag/ingest", {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ url: url || undefined, files: files }),
+                body: JSON.stringify(payload),
               }).then(function (response) {
                 return response.json().then(function (body) {
                   return { ok: response.ok, body: body };
@@ -2028,9 +2399,10 @@ export function renderDashboardHtml(
               showEtlProgress("Ingestion complete.", false);
               showEtlResult(summary, true, sources);
             })
-            .catch(function () {
-              showEtlProgress("Could not reach the dashboard server.", true);
-              showEtlResult("Could not reach the dashboard server.", false, []);
+            .catch(function (err) {
+              var message = err && err.message ? String(err.message) : "Could not reach the dashboard server.";
+              showEtlProgress(message, true);
+              showEtlResult(message, false, []);
             })
             .finally(function () {
               if (submit) submit.disabled = false;

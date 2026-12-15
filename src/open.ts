@@ -30,12 +30,30 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(raw) as unknown;
 }
 
+function parseRagIngestBody(body: unknown): { url: string; files: RagIngestFilePayload[] } {
+  const record = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  const url = typeof record.url === "string" ? record.url.trim() : "";
+  const filesRaw = Array.isArray(record.files) ? record.files : [];
+  const files: RagIngestFilePayload[] = [];
+  for (const entry of filesRaw) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const file = entry as Record<string, unknown>;
+    if (typeof file.fileName !== "string" || typeof file.contentBase64 !== "string") continue;
+    files.push({
+      fileName: file.fileName,
+      contentBase64: file.contentBase64,
+      contentType: typeof file.contentType === "string" ? file.contentType : undefined,
+    });
+  }
+  return { url, files };
+}
+
 export type RagAskHandler = (
   question: string,
   options?: { storeKind?: string },
 ) => Promise<{
   answer: string;
-  sources: string[];
+  sources: Array<{ source: string; score: number }>;
   store?: {
     kind: string;
     label: string;
@@ -76,6 +94,37 @@ export type RagIngestHandler = (input: {
   indexed: number;
   indexName: string;
   endpoint: string;
+}>;
+
+export type RagIngestPreviewHandler = (input: {
+  url?: string;
+  files?: RagIngestFilePayload[];
+}) => Promise<{
+  embedModel: string;
+  totalChunks: number;
+  documents: Array<{
+    source: string;
+    format: string;
+    strategy: {
+      format: string;
+      normalizeInto: string;
+      chunking: string;
+      embedding: string;
+      concern: string;
+    };
+    currentText: string;
+    chunks: Array<{
+      index: number;
+      headingPath?: string;
+      text: string;
+      embedText: string;
+      charCount: number;
+      wordCount?: number;
+      pageStart?: number;
+      pageEnd?: number;
+    }>;
+    pipeline: string[];
+  }>;
 }>;
 
 export type SqlAskHandler = (question: string) => Promise<{
@@ -122,6 +171,7 @@ export async function serveAndOpenHtml(
     onVectorStoreDisconnect?: VectorStoreDisconnectHandler;
     onVectorStoreStatus?: VectorStoreStatusHandler;
     onRagIngest?: RagIngestHandler;
+    onRagIngestPreview?: RagIngestPreviewHandler;
     onSqlAsk?: SqlAskHandler;
     onSqlSchema?: SqlSchemaHandler;
     onSqlRaw?: SqlRawHandler;
@@ -135,6 +185,7 @@ export async function serveAndOpenHtml(
   const onVectorStoreDisconnect = options.onVectorStoreDisconnect;
   const onVectorStoreStatus = options.onVectorStoreStatus;
   const onRagIngest = options.onRagIngest;
+  const onRagIngestPreview = options.onRagIngestPreview;
   const onSqlAsk = options.onSqlAsk;
   const onSqlSchema = options.onSqlSchema;
   const onSqlRaw = options.onSqlRaw;
@@ -319,20 +370,7 @@ export async function serveAndOpenHtml(
         }
         try {
           const body = await readJsonBody(req);
-          const record = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-          const url = typeof record.url === "string" ? record.url.trim() : "";
-          const filesRaw = Array.isArray(record.files) ? record.files : [];
-          const files: RagIngestFilePayload[] = [];
-          for (const entry of filesRaw) {
-            if (typeof entry !== "object" || entry === null) continue;
-            const file = entry as Record<string, unknown>;
-            if (typeof file.fileName !== "string" || typeof file.contentBase64 !== "string") continue;
-            files.push({
-              fileName: file.fileName,
-              contentBase64: file.contentBase64,
-              contentType: typeof file.contentType === "string" ? file.contentType : undefined,
-            });
-          }
+          const { url, files } = parseRagIngestBody(body);
           if (!url && files.length === 0) {
             sendJson(res, 400, { error: "Drop a document or paste a URL first." });
             return;
@@ -341,6 +379,30 @@ export async function serveAndOpenHtml(
           sendJson(res, 200, result);
         } catch (err) {
           const message = err instanceof Error ? err.message : "Ingest failed.";
+          sendJson(res, 400, { error: message });
+        }
+      })();
+      return;
+    }
+
+    if (req.method === "POST" && pathOnly === "/api/rag/ingest/preview") {
+      bump();
+      void (async () => {
+        if (!onRagIngestPreview) {
+          sendJson(res, 501, { error: "Ingest preview is not available on this dashboard server." });
+          return;
+        }
+        try {
+          const body = await readJsonBody(req);
+          const { url, files } = parseRagIngestBody(body);
+          if (!url && files.length === 0) {
+            sendJson(res, 400, { error: "Drop a document or paste a URL first." });
+            return;
+          }
+          const result = await onRagIngestPreview({ url: url || undefined, files });
+          sendJson(res, 200, result);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Preview failed.";
           sendJson(res, 400, { error: message });
         }
       })();

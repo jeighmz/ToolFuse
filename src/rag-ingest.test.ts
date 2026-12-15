@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -58,6 +59,49 @@ test("extractPdfText reads simple text operators and rejects non-pdf", () => {
   );
   assert.match(extractPdfText(pdf), /30 days/);
   assert.throws(() => extractPdfText(Buffer.from("not a pdf")), /not look like a PDF/i);
+});
+
+test("extractPdfText joins kerning into words and emits markdown", () => {
+  const stream = [
+    "BT",
+    "/TT0 14 Tf",
+    "100 500 Td",
+    "[(SAFETY FO)9 (OTWEA)8 (R P)5 (OL)5 (ICY)]TJ",
+    "ET",
+    "BT",
+    "/TT2 12 Tf",
+    "50 480 Td",
+    "[(T)-8 (h)6 (e) ( ) (NY)(S) ( ) (Dep)(a)(rt)(m)(e)(n)(t )(o)(f) ( T)(ran)(s)(p)(o)(rta)(ti)(o)(n) ( )(req)(u)(i)(res )(sa)(f)(e)(ty) ( f)(o)(o)(tw)(e)(a)(r.)]TJ",
+    "ET",
+  ].join("\n");
+  const compressed = deflateSync(Buffer.from(stream, "latin1"));
+  const pdf = Buffer.concat([
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj\n<< /Length ${compressed.length} /Filter /FlateDecode >>\nstream\n`,
+      "latin1",
+    ),
+    compressed,
+    Buffer.from("\nendstream\nendobj\n%%EOF\n", "latin1"),
+  ]);
+  const text = extractPdfText(pdf);
+  assert.match(text, /SAFETY FOOTWEAR POLICY/);
+  assert.doesNotMatch(text, /FO OTWEA/);
+  assert.match(text, /Department of Transportation requires safety footwear/);
+});
+
+test("extractPdfText inflates FlateDecode streams before scanning", () => {
+  const content = Buffer.from("BT /F1 12 Tf (Return window is 30 days) Tj ET\n", "latin1");
+  const compressed = deflateSync(content);
+  const pdf = Buffer.concat([
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj\n<< /Length ${compressed.length} /Filter /FlateDecode >>\nstream\n`,
+      "latin1",
+    ),
+    compressed,
+    Buffer.from("\nendstream\nendobj\n%%EOF\n", "latin1"),
+  ]);
+  assert.equal(pdf.includes(Buffer.from("(Return window")), false);
+  assert.match(extractPdfText(pdf), /30 days/);
 });
 
 test("chunking produces overlapping passages for long text", () => {

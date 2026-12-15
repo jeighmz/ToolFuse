@@ -1,4 +1,6 @@
+import { inflateSync } from "node:zlib";
 import { UserError } from "./errors.js";
+import { markdownFromPdfContent } from "./rag-pdf-layout.js";
 
 export type ParsedDocument = {
   source: string;
@@ -31,8 +33,9 @@ export function htmlToText(html: string): string {
 }
 
 /**
- * Best-effort text extraction for simple text-bearing PDFs (no external PDF SDK).
- * Image-only or encrypted PDFs fail with a clear error.
+ * PDF → Markdown. FlateDecode streams are inflated, glyph kerning is joined
+ * back into words, and lines become headings, paragraphs, and lists.
+ * Image-only or encrypted PDFs fail with a clear error. OCR is not run.
  */
 export function extractPdfText(buffer: Buffer): string {
   const raw = buffer.toString("latin1");
@@ -43,42 +46,109 @@ export function extractPdfText(buffer: Buffer): string {
     throw new UserError("That PDF is encrypted. Export an unlocked copy and try again.");
   }
 
-  const chunks: string[] = [];
-  const parenRegex = /\((?:\\.|[^\\)])*\)/g;
-  const tjRegex = /\[(.*?)\]\s*TJ/gs;
-  const simpleTj = /\((?:\\.|[^\\)])*\)\s*Tj/g;
-
-  for (const match of raw.matchAll(simpleTj)) {
-    const inner = match[0].replace(/\s*Tj$/, "");
-    chunks.push(decodePdfString(inner));
-  }
-  for (const match of raw.matchAll(tjRegex)) {
-    const body = match[1] ?? "";
-    for (const piece of body.matchAll(parenRegex)) {
-      chunks.push(decodePdfString(piece[0]));
-    }
-  }
-
-  const text = chunks.join(" ").replace(/\s+/g, " ").trim();
-  if (text.length < 8) {
+  const sources = pdfTextSources(buffer);
+  const content = sources.slice(1);
+  const markdown = markdownFromPdfContent(content.length > 0 ? content : sources).trim();
+  if (markdown.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim().length < 8) {
     throw new UserError(
-      "Could not extract text from that PDF. Use a text-based PDF, or convert it to .md / .txt first.",
+      "This PDF has no extractable text. It may be a scan. OCR is not available; convert it to Markdown or plain text first.",
     );
   }
-  return text;
+  return markdown;
 }
 
-function decodePdfString(token: string): string {
-  let s = token;
-  if (s.startsWith("(") && s.endsWith(")")) s = s.slice(1, -1);
-  return s
-    .replace(/\\n/g, "\n")
-    .replace(/\\r/g, "\r")
-    .replace(/\\t/g, "\t")
-    .replace(/\\\(/g, "(")
-    .replace(/\\\)/g, ")")
-    .replace(/\\\\/g, "\\")
-    .replace(/\\(\d{1,3})/g, (_, oct: string) => String.fromCharCode(parseInt(oct, 8)));
+/**
+ * Uncompressed PDF text, plus each inflated FlateDecode content stream.
+ * Every stream payload is blanked first so zlib, JPEG, and font bytes cannot
+ * match Tj/TJ by accident. Image, object-stream, and embedded-font streams
+ * are not searched for text.
+ */
+function pdfTextSources(buffer: Buffer): string[] {
+  const masked = Buffer.from(buffer);
+  const decodedText: string[] = [];
+  let cursor = 0;
+  while (cursor < buffer.length) {
+    const idx = buffer.indexOf("stream", cursor);
+    if (idx < 0) break;
+    const prev = idx > 0 ? buffer[idx - 1] : 0;
+    const boundary = prev === 0x0a || prev === 0x0d || prev === 0x20 || prev === 0x3e;
+    if (!boundary) {
+      cursor = idx + 6;
+      continue;
+    }
+    let dataStart = idx + "stream".length;
+    if (buffer[dataStart] === 0x0d && buffer[dataStart + 1] === 0x0a) dataStart += 2;
+    else if (buffer[dataStart] === 0x0a || buffer[dataStart] === 0x0d) dataStart += 1;
+    else {
+      cursor = idx + 6;
+      continue;
+    }
+
+    const prevEnd = buffer.lastIndexOf("endstream", idx);
+    const objectHeader = buffer.toString("latin1", prevEnd >= 0 ? prevEnd : Math.max(0, idx - 1500), idx);
+    const flate = objectHeader.includes("/FlateDecode");
+    const skipText =
+      /\/Subtype\s*\/Image\b/.test(objectHeader) ||
+      /\/Type\s*\/ObjStm\b/.test(objectHeader) ||
+      /\/Length1\b/.test(objectHeader) ||
+      /\/FontFile\d?\b/.test(objectHeader);
+    const lengthMatch = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(objectHeader);
+    const end = buffer.indexOf("endstream", dataStart);
+    let next = dataStart;
+    const candidates: Array<{ start: number; end: number }> = [];
+    if (lengthMatch) {
+      const len = Number(lengthMatch[1]);
+      if (Number.isFinite(len) && len >= 0 && dataStart + len <= buffer.length) {
+        candidates.push({ start: dataStart, end: dataStart + len });
+        next = dataStart + len;
+      }
+    }
+    if (end >= 0) {
+      let endData = end;
+      if (buffer[endData - 1] === 0x0a) endData -= 1;
+      if (endData > dataStart && buffer[endData - 1] === 0x0d) endData -= 1;
+      if (!candidates.some((candidate) => candidate.end - candidate.start === endData - dataStart)) {
+        candidates.push({ start: dataStart, end: endData });
+      }
+      if (next === dataStart) next = end + "endstream".length;
+    }
+    if (next <= cursor) {
+      cursor = idx + 6;
+      continue;
+    }
+    cursor = Math.max(next, end >= 0 ? end + "endstream".length : next);
+    const blank = candidates[0];
+    if (blank) masked.fill(0x20, blank.start, blank.end);
+    if (skipText) continue;
+
+    if (flate) {
+      for (const candidate of candidates) {
+        const data = buffer.subarray(candidate.start, candidate.end);
+        if (!data.length) continue;
+        try {
+          const inflated = inflateSync(data);
+          if (hasPdfShowOperators(inflated)) decodedText.push(inflated.toString("latin1"));
+          break;
+        } catch {
+          // Try the endstream slice when /Length pointed at the wrong bytes.
+        }
+      }
+      continue;
+    }
+
+    const rawPayload = blank ? buffer.subarray(blank.start, blank.end) : Buffer.alloc(0);
+    if (hasPdfShowOperators(rawPayload)) decodedText.push(rawPayload.toString("latin1"));
+  }
+  return [masked.toString("latin1"), ...decodedText];
+}
+
+function hasPdfShowOperators(buffer: Buffer): boolean {
+  return (
+    buffer.includes(Buffer.from(")Tj")) ||
+    buffer.includes(Buffer.from(") Tj")) ||
+    buffer.includes(Buffer.from("]TJ")) ||
+    buffer.includes(Buffer.from("] TJ"))
+  );
 }
 
 export function parseDocumentBytes(

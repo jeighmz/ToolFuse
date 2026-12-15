@@ -85,6 +85,11 @@ export type ElasticIndexableChunk = {
   source: string;
   text: string;
   embedding: number[];
+  documentId?: string;
+  title?: string;
+  section?: string;
+  pageStart?: number;
+  pageEnd?: number;
 };
 
 /** Bulk-index embedded chunks into the configured Elasticsearch index. */
@@ -106,6 +111,12 @@ export async function indexDocumentsToElasticsearch(
         [textField]: chunk.text,
         [sourceField]: chunk.source,
         [vectorField]: chunk.embedding,
+        document_id: chunk.documentId ?? chunk.source,
+        chunk_id: chunk.id,
+        ...(chunk.title ? { title: chunk.title } : {}),
+        ...(chunk.section ? { section: chunk.section } : {}),
+        ...(chunk.pageStart ? { page_start: chunk.pageStart } : {}),
+        ...(chunk.pageEnd ? { page_end: chunk.pageEnd } : {}),
       }),
     );
   }

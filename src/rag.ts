@@ -1,7 +1,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { UserError } from "./errors.js";
-import { chunkText } from "./rag-chunk.js";
+import { parseDocumentBytes } from "./rag-ingest-parse.js";
+import { chunksForParsedDocuments } from "./rag-ingest-preview.js";
 import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_EMBED_MODEL,
@@ -124,12 +125,20 @@ export async function ingestDocuments(options: IngestOptions): Promise<IngestRes
   for (const file of files) {
     const rel = path.relative(options.cwd, file) || path.basename(file);
     sources.push(rel);
-    const text = await readFile(file, "utf8");
-    const pieces = chunkText(rel, text);
+    const bytes = await readFile(file);
+    const parsed = parseDocumentBytes(rel, bytes, { fileName: path.basename(file) });
+    const pieces = chunksForParsedDocuments([{ ...parsed, rawBytes: bytes }]);
     notify(`Indexing ${rel} (${pieces.length} passages)`);
     for (const piece of pieces) {
-      const embedding = await client.embed(embedModel, piece.text);
-      chunks.push({ ...piece, embedding });
+      const embedText = piece.embedText ?? piece.text;
+      const embedding = await client.embed(embedModel, embedText);
+      chunks.push({
+        id: piece.id,
+        source: piece.source,
+        text: embedText,
+        index: piece.index,
+        embedding,
+      });
     }
   }
 

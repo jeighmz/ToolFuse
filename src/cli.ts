@@ -30,6 +30,7 @@ import { runWizard } from "./wizard.js";
 import { getActiveVectorStorePublicInfo, listRegisteredVectorStores } from "./vector-store-config.js";
 import { connectVectorStoreFromInput, disconnectVectorStore } from "./vector-store-connect.js";
 import { ingestDocumentsToActiveElasticsearch } from "./rag-ingest-es.js";
+import { buildIngestPreview } from "./rag-ingest-preview.js";
 
 /** Short blurb for error paths; full guide is renderHelp(). */
 export function usage(): string {
@@ -86,7 +87,10 @@ async function runDashboard(cwd: string): Promise<void> {
       });
       return {
         answer: result.answer,
-        sources: result.hits.map((hit) => hit.chunk.source),
+        sources: result.hits.map((hit) => ({
+          source: hit.chunk.source,
+          score: hit.score,
+        })),
         store: result.store,
       };
     },
@@ -101,6 +105,17 @@ async function runDashboard(cwd: string): Promise<void> {
       }));
       return ingestDocumentsToActiveElasticsearch({
         cwd,
+        url: input.url,
+        files,
+      });
+    },
+    onRagIngestPreview: async (input) => {
+      const files = (input.files ?? []).map((file) => ({
+        fileName: file.fileName,
+        contentType: file.contentType,
+        bytes: Buffer.from(file.contentBase64, "base64"),
+      }));
+      return buildIngestPreview({
         url: input.url,
         files,
       });
