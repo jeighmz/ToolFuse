@@ -1,0 +1,146 @@
+PDF text extraction
+====================
+
+Problem
+-------
+Preview and ingest failed on real PDFs with:
+
+  Could not extract text from that PDF. Use a text-based PDF, or convert it to .md / .txt first.
+
+extractPdfText (src/rag-ingest-parse.ts) scanned the raw file bytes for literal
+"(text) Tj" and "[...] TJ" operators. It never decompressed streams. Normal PDFs
+store page content in FlateDecode (zlib) streams, so those operators are invisible
+and the scanner returns almost nothing.
+
+Seen on:
+- samples/rag/safety-footwear-policy.pdf
+  (26 FlateDecode streams, zero visible Tj/TJ operators in the raw bytes)
+- https://s1.q4cdn.com/806093406/files/doc_downloads/2022/inside-the-lines-code-of-conduct-december-2022.pdf
+  (Nike "Inside the Lines" code of conduct, December 2022)
+
+Solution
+--------
+Before the Tj/TJ scan, inflate each FlateDecode stream and run the same scanner
+on the decompressed bytes. Stream payloads (zlib, JPEG, fonts, object streams)
+are blanked so compressed bytes cannot look like text operators. Image, font,
+and object streams are not searched. Uncompressed PDFs still scan the raw file.
+Encrypted PDFs are still rejected. A PDF with no recoverable text still raises
+the same error.
+
+Still limited
+-------------
+- No ToUnicode or hex-string (<...>) decoding, so some fonts still drop characters.
+- TJ kerning groups are joined with spaces, so words can split ("WEL COME").
+- No page or layout structure. The result is one flat string, then the same
+  chunker used for plain text.
+- Image-only scans still fail. Convert those to .md or .txt first.
+
+Do not embed the current PDF text
+---------------------------------
+Decompression made the operators visible, but the text is still corrupted.
+TJ draws one glyph group at a time and this scanner joins those groups with
+spaces, so a real policy becomes:
+
+  SAFETY FO OTWEA R P OL ICY / s/ B rian Gib n ey ...
+  WEL COME At Nike, we ar e naturally competitive ...
+
+That string must not be embedded. The model would index broken language, and
+retrieval stays bad no matter which embedder is used (OpenAI, ELSER, Jina).
+Character-window chunks on top of that text do not fix it. src/rag-chunk.ts
+still splits plain/PDF text into overlapping character windows (default size
+with sentence breaks only when they happen to fall inside the window).
+
+Target pipeline
+---------------
+Do not treat the PDF as one flat string. Recover structure, then chunk inside
+those boundaries, then embed.
+
+  PDF
+   -> document parser, OCR only if the page has no text
+   -> structured Markdown
+   -> semantic chunks (section first, then sentences, ~200-400 words,
+      one sentence of overlap)
+   -> embedding
+   -> Elasticsearch
+
+Store each chunk with the text that was actually embedded:
+
+  document_id, chunk_id
+  title, section
+  page_start, page_end
+  content
+  embedding
+
+Retrieval should be hybrid: BM25 on the original text plus kNN on the vector,
+fused with RRF, then an optional reranker. Keep page and section on the hit
+so answers can cite them.
+
+Five approaches, in the order to consider them
+-----------------------------------------------
+1. Extract text, then fixed-size character chunks (about 500-1000, with overlap).
+   This is the current path. Simple, and wrong for these PDFs while extraction
+   is still corrupted. Not the production strategy.
+
+2. Sentence-aware chunks, only after the words are real words.
+   Start around 200-400 words with one sentence of overlap.
+   Elastic semantic_text can do this itself (strategy sentence, word, recursive,
+   or none). Example settings: strategy sentence, max_chunk_size 250,
+   sentence_overlap 1. Reasonable first chunker once extraction is clean.
+
+3. Structure-aware chunks. Walk pages into title, headings, paragraphs, lists,
+   and tables. Keep a section whole when it is small enough. Otherwise
+   sentence-chunk that section (about 300 words, one sentence of overlap).
+   Prepend document title and section name onto the chunk. Size is second;
+   structure is first.
+
+4. PDF -> Markdown -> recursive chunking. Preferred starting point for these
+   documents. A layout-aware parser (OCR only as fallback) writes Markdown:
+   headings, paragraphs, lists, tables. Split in order: #, ##, paragraph,
+   sentence, then a word/token limit. Elastic recursive chunking with a
+   Markdown separator group does the same idea if chunking stays in the index.
+   For the safety-footwear policy and the Nike code of conduct, investigate
+   this before multimodal embeddings.
+
+5. Multimodal PDF embeddings (Elastic semantic field + Jina, or similar):
+   embed the page image instead of OCR'd text. Use this when the answer lives
+   in figures, charts, or layout. Skip it for prose policies. Text extraction
+   plus text embeddings is easier to cite.
+
+What has to change in this app
+------------------------------
+- Parser output becomes Markdown (or the same heading/paragraph/list elements
+  rag-normalize already uses for .md), not a space-joined Tj string.
+- Chunks respect sections, then sentence boundaries. Character size is only
+  the last resort inside a section that is still too long.
+- The preview panes stay, but they stop showing the corrupted string.
+  Left: extracted structure (heading, paragraph, list).
+  Right: final chunks ready to embed, each labeled with section, page range,
+  and word count.
+- Elasticsearch does not have to chunk. Pre-chunk here and set
+  semantic_text chunking_settings.strategy to none so inference and vector
+  storage stay in Elastic while PDF-specific logic stays in this app.
+
+Built in this app
+----------------
+PDF bytes are inflated, then laid out (src/rag-pdf-layout.ts). Kerning numbers
+inside TJ are not treated as spaces, so "SAFETY FO" + "OTWEA" + "R P" becomes
+"SAFETY FOOTWEAR POLICY". Literal spaces in the strings are kept, including a
+space that is its own text run. A text operator split across two content
+streams is joined before it is read. Superscripts within a few points of the
+baseline stay on that line ("April 1st"). Lines become Markdown: headings,
+paragraphs, lists, with a page marker. src/rag-normalize.ts shows that
+structure in the preview's left pane. src/rag-chunk.ts keeps a section whole
+when it is under 400 words and otherwise splits it near 300 words with one
+sentence of overlap. The embedded string is prefixed with the document title
+and section. Elasticsearch bulk indexing stores document_id, chunk_id, title,
+section, page_start, and page_end next to the existing text and embedding
+fields. Chunking stays in this app (the equivalent of semantic_text strategy
+"none").
+
+Still not built
+---------------
+- OCR for image-only scans. Those PDFs still fail with a clear error.
+- ToUnicode / hex glyph ids, so some fonts can still drop characters.
+- Hybrid retrieval (BM25 + kNN + RRF + reranker). Ask still uses the vector
+  store's existing knn search.
+- Multimodal page embeddings. Not used for these prose policies.

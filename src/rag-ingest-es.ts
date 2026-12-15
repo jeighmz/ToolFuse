@@ -1,4 +1,3 @@
-import { chunkText } from "./rag-chunk.js";
 import { DEFAULT_EMBED_MODEL, OllamaClient } from "./rag-ollama.js";
 import { UserError } from "./errors.js";
 import {
@@ -6,6 +5,7 @@ import {
   parseDocumentBytes,
   type ParsedDocument,
 } from "./rag-ingest-parse.js";
+import { chunksForParsedDocuments } from "./rag-ingest-preview.js";
 import type { ElasticsearchStoreConfig } from "./vector-store.js";
 import { resolveVectorStoreSelection } from "./vector-store-config.js";
 import {
@@ -48,8 +48,8 @@ export type IngestToElasticsearchResult = {
 async function parseInputs(
   options: IngestToElasticsearchOptions,
   notify: (event: IngestProgress) => void,
-): Promise<ParsedDocument[]> {
-  const docs: ParsedDocument[] = [];
+): Promise<Array<ParsedDocument & { rawBytes?: Buffer }>> {
+  const docs: Array<ParsedDocument & { rawBytes?: Buffer }> = [];
   const files = options.files ?? [];
   const url = options.url?.trim() ?? "";
 
@@ -59,12 +59,11 @@ async function parseInputs(
 
   for (const file of files) {
     notify({ stage: "parse", message: `Parsing ${file.fileName}` });
-    docs.push(
-      parseDocumentBytes(file.fileName, file.bytes, {
-        contentType: file.contentType,
-        fileName: file.fileName,
-      }),
-    );
+    const parsed = parseDocumentBytes(file.fileName, file.bytes, {
+      contentType: file.contentType,
+      fileName: file.fileName,
+    });
+    docs.push({ ...parsed, rawBytes: file.bytes });
   }
 
   if (url) {
@@ -87,8 +86,8 @@ export async function ingestDocumentsToActiveElasticsearch(
   }
 
   const docs = await parseInputs(options, notify);
-  notify({ stage: "chunk", message: "Chunking documents" });
-  const chunks = docs.flatMap((doc) => chunkText(doc.source, doc.text));
+  notify({ stage: "chunk", message: "Chunking documents (format-aware)" });
+  const chunks = chunksForParsedDocuments(docs);
   if (chunks.length === 0) {
     throw new UserError("Those documents had no usable text after parsing.");
   }
@@ -98,14 +97,30 @@ export async function ingestDocumentsToActiveElasticsearch(
   notify({ stage: "embed", message: `Embedding ${chunks.length} chunks with ${embedModel}`, chunkCount: chunks.length });
   await client.ensureModels([embedModel]);
 
-  const embedded: Array<{ id: string; source: string; text: string; embedding: number[] }> = [];
+  const embedded: Array<{
+    id: string;
+    source: string;
+    text: string;
+    embedding: number[];
+    documentId: string;
+    title?: string;
+    section?: string;
+    pageStart?: number;
+    pageEnd?: number;
+  }> = [];
   for (const chunk of chunks) {
-    const embedding = await client.embed(embedModel, chunk.text);
+    const embedText = chunk.embedText ?? chunk.text;
+    const embedding = await client.embed(embedModel, embedText);
     embedded.push({
       id: chunk.id,
       source: chunk.source,
-      text: chunk.text,
+      text: embedText,
       embedding,
+      documentId: chunk.source,
+      title: chunk.title,
+      section: chunk.section ?? chunk.headingPath,
+      pageStart: chunk.pageStart,
+      pageEnd: chunk.pageEnd,
     });
   }
 

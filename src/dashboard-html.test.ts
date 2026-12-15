@@ -89,6 +89,8 @@ test("dashboard RAG section shows ask input without a SQLite path", () => {
   assert.match(html, /id="rag-results"/);
   assert.equal(html.includes('id="rag-db-path"'), false);
   assert.match(html, /\/api\/rag\/ask/);
+  assert.match(html, /relevancy /);
+  assert.match(html, /source\.score/);
   // SQLite path belongs on SQL panels, not the RAG card
   const ragCardStart = html.indexOf('data-panel="rag"');
   const ragCardEnd = html.indexOf('data-panel="text-to-sql"');
@@ -133,6 +135,17 @@ test("dashboard opens with RAG showcase quick links for unstructured and structu
  * Other cleanup tracks may strip agents/inbox/payments — they must not remove
  * ETL ingest, vector-store connect, or the query-workspace document-ask UI.
  */
+test("dashboard inline script parses", () => {
+  const html = renderDashboardHtml(workspace, catalog);
+  const start = html.indexOf("<script>");
+  const end = html.lastIndexOf("</script>");
+  assert.ok(start > 0 && end > start);
+  const script = html.slice(start + "<script>".length, end);
+  assert.doesNotThrow(() => {
+    new Function(script);
+  });
+});
+
 test("dashboard retains RAG showcase surfaces: ETL ingest, vector connect, and query Ask documents", () => {
   const html = renderDashboardHtml(workspace, catalog);
 
@@ -340,7 +353,14 @@ test("dashboard ETL loading workspace sits above the query workspace with ingest
   assert.match(etlSlice, /id="etl-file-input"/);
   assert.match(etlSlice, /id="etl-url"/);
   assert.match(etlSlice, /id="etl-ingest-form"/);
+  assert.match(etlSlice, /id="etl-preview-submit"/);
+  assert.match(etlSlice, /Preview chunks/);
+  assert.match(etlSlice, /data-panel="etl-chunk-preview"/);
+  assert.match(etlSlice, /id="etl-chunk-preview"/);
   assert.match(etlSlice, /id="etl-ingest-progress"/);
+  assert.match(html, /\/api\/rag\/ingest\/preview/);
+  assert.match(html, /Extracted document structure/);
+  assert.match(html, /Chunks ready to embed/);
   assert.match(etlSlice, /id="etl-ingest-results"/);
   assert.match(etlSlice, /id="etl-ingest-summary"/);
   assert.match(etlSlice, /id="etl-ingest-document-list"/);
