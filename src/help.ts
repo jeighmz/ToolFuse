@@ -113,10 +113,10 @@ Requires a workspace from "tfai" first.`,
 saves a copy as .tfai/dashboard.html. Nothing is published to the internet.
 The page is the product surface: ETL loading (connect a vector store and
 ingest documents), database configuration, and the query workspace.
-Ask documents (RAG) is the retained showcase — use query workspace → Ask
-documents. Ask database and Run SELECT share that same query workspace.
-Leave the terminal open while you look; press Ctrl+C to stop the local page.
-Requires a workspace from "tfai" first.`,
+Ask documents (RAG) is the retained showcase — the top quick links frame RAG
+across unstructured docs and structured tables. Use query workspace → Ask
+documents or Ask database. Leave the terminal open while you look; press
+Ctrl+C to stop the local page. Requires a workspace from "tfai" first.`,
         ) +
         cmd(
           "tfai test",

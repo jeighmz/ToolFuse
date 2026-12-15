@@ -138,7 +138,7 @@ export function renderDashboardHtml(
     <h2>Ask documents and tables</h2>
     <p class="section-deck">Ask the unstructured index, or ask the structured database configured in the workspace above.</p>
   </div>
-  <p class="gloss"><span class="pill">Local</span></p>
+  <p class="gloss"><span class="live-meta"><span class="live-dot" aria-hidden="true"></span>This machine</span></p>
 </header>`;
 
   const esEndpoint =
@@ -250,7 +250,7 @@ export function renderDashboardHtml(
     <h2>Ingest documents into your vector store</h2>
     <p class="section-deck">Connect an unstructured store, then load PDFs and other documents by drag-and-drop or URL. Query them from the RAG panel in the query workspace below.</p>
   </div>
-  <p class="gloss"><span class="pill">Unstructured</span></p>
+  <p class="gloss"><span class="live-meta">Documents</span></p>
 </header>`;
 
   const databaseProviderOptions = DATABASE_FORM_PROVIDERS.map(
@@ -264,7 +264,7 @@ export function renderDashboardHtml(
     <h2>Connect structured records</h2>
     <p class="section-deck">Pick where this business keeps tables or spreadsheets. A successful save updates the plan and refreshes the schema shown in the query workspace below.</p>
   </div>
-  <p class="gloss"><span class="pill" id="database-active-pill">${escapeHtml(structuredProviderLabel || "Not configured")}</span></p>
+  <p class="gloss"><span class="live-meta"><span class="live-dot" aria-hidden="true"></span><span id="database-active-pill">${escapeHtml(structuredProviderLabel || "Not configured")}</span></span></p>
 </header>`;
 
   const databaseConnectCard = `<section class="database-config" id="database-config" data-panel="database-connect" aria-label="Connect structured database">
@@ -300,7 +300,7 @@ export function renderDashboardHtml(
       <p class="service-id">RAG <span class="kind-tag" data-kind-tag="unstructured">unstructured</span> <span class="kind-tag" data-showcase-tag="rag">showcase</span></p>
       <h3>Ask documents</h3>
     </div>
-    <p class="gloss"><span class="pill" id="rag-store-pill">${escapeHtml(vectorStorePill)}</span></p>
+    <p class="gloss"><span class="live-meta"><span class="live-dot" aria-hidden="true"></span><span id="rag-store-pill">${escapeHtml(vectorStorePill)}</span></span></p>
   </header>
   <section class="panel rag-panel" aria-label="Ask the unstructured index">
     <div class="rag-controls-stack" data-layout="vertical">
@@ -329,7 +329,7 @@ export function renderDashboardHtml(
       <p class="service-id">Text-to-SQL <span class="kind-tag" data-kind-tag="structured">structured</span></p>
       <h3>Ask database</h3>
     </div>
-    <p class="gloss"><span class="pill">Read-only</span></p>
+    <p class="gloss"><span class="live-meta">Read-only</span></p>
   </header>
   <section class="panel sql-panel" aria-label="Schema and SQL ask">
     <div id="sql-schema" class="sql-schema-compact">${renderSqlSchemaOverview(sqlSchema, structuredTargetLabel, structuredProviderLabel)}</div>
@@ -351,7 +351,7 @@ export function renderDashboardHtml(
       <p class="service-id">Raw SQL <span class="kind-tag" data-kind-tag="structured">structured</span></p>
       <h3>Run SELECT</h3>
     </div>
-    <p class="gloss"><span class="pill">Read-only</span></p>
+    <p class="gloss"><span class="live-meta">Read-only</span></p>
   </header>
   <section class="panel sql-panel" aria-label="Raw SQL editor">
     <p class="sql-db">Structured source: <code id="raw-sql-db-path" data-structured-target="${escapeHtml(sqlSchema?.dbPath ?? structuredTargetLabel)}">${escapeHtml(structuredTargetLabel)}</code></p>
@@ -374,24 +374,33 @@ export function renderDashboardHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(workspace.name)} · ToolFuse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0f1b2a;
-      --bg-elevated: #1b2838;
-      --bg-panel: #232f3e;
-      --bg-header: #161e2d;
-      --border: #3b4a5c;
-      --border-soft: #2a3848;
-      --text: #f2f3f3;
-      --muted: #aab7b8;
+      --bg: #141415;
+      --bg-elevated: #19191b;
+      --bg-panel: #19191b;
+      --bg-header: #0f0f10;
+      --bg-raised: #232325;
+      --border: color-mix(in srgb, #ededed 10%, transparent);
+      --border-soft: color-mix(in srgb, #ededed 7%, transparent);
+      --text: #ededed;
+      --text-secondary: #a1a1a6;
+      --muted: #85858b;
       --orange: #ff9900;
-      --orange-deep: #ec7211;
-      --ready: #1d8102;
+      --orange-deep: #c77700;
+      --ready: #4cc38a;
       --waiting: #ff9900;
-      --idle: #879596;
-      --danger: #d13212;
-      --sans: "Amazon Ember", "Helvetica Neue", Helvetica, Arial, sans-serif;
-      --mono: "Amazon Ember Mono", Consolas, "Courier New", monospace;
+      --idle: #85858b;
+      --danger: #e5484d;
+      --sans: "IBM Plex Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --radius-control: 8px;
+      --radius-card: 12px;
+      --radius-panel: 16px;
     }
     * { box-sizing: border-box; }
     html { color-scheme: dark; background: var(--bg); }
@@ -401,93 +410,183 @@ export function renderDashboardHtml(
       color: var(--text);
       font-family: var(--sans);
       font-size: 14px;
-      line-height: 1.5;
-      background:
-        radial-gradient(1200px 480px at 12% -10%, rgba(255, 153, 0, 0.08), transparent 55%),
-        linear-gradient(180deg, #121a27 0%, var(--bg) 28%, #0c1520 100%);
+      font-weight: 400;
+      line-height: 1.45;
+      background: var(--bg);
     }
     ::selection {
-      background: color-mix(in srgb, var(--orange) 35%, transparent);
+      background: color-mix(in srgb, var(--orange) 28%, transparent);
       color: var(--text);
     }
     .console {
       max-width: 72rem;
       margin: 0 auto;
-      padding: 0 1.25rem 3rem;
+      padding: 0 24px 48px;
     }
     .topbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem 1.5rem;
-      margin: 0 -1.25rem 1.5rem;
-      padding: 0.7rem 1.25rem;
+      gap: 12px 24px;
+      margin: 0 -24px 24px;
+      padding: 12px 24px;
+      min-height: 56px;
       background: var(--bg-header);
       border-bottom: 1px solid var(--border-soft);
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.7rem;
+      gap: 10px;
       margin: 0;
-      font-weight: 700;
-      letter-spacing: 0.01em;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0;
     }
     .brand-mark {
-      width: 1.35rem;
-      height: 1.35rem;
-      border-radius: 2px;
-      background: linear-gradient(145deg, var(--orange) 0%, var(--orange-deep) 100%);
-      box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      background: var(--orange);
     }
     .account-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.55rem 1.1rem;
+      gap: 8px 16px;
       margin: 0;
       color: var(--muted);
-      font-size: 0.82rem;
+      font-size: 12px;
+      font-family: var(--mono);
+      line-height: 16px;
     }
     .account-meta span {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
+      gap: 6px;
     }
     .account-meta code {
       font-family: var(--mono);
-      font-size: 0.8rem;
-      color: var(--text);
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-soft);
-      border-radius: 2px;
-      padding: 0.1rem 0.35rem;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
     }
     .page-header {
       display: grid;
-      gap: 0.55rem;
-      margin-bottom: 1.25rem;
+      gap: 8px;
+      margin-bottom: 24px;
     }
     .eyebrow {
       margin: 0;
-      color: var(--orange);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
     }
     h1 {
       margin: 0;
-      font-size: clamp(1.55rem, 2.4vw, 1.95rem);
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      font-size: clamp(28px, 3vw, 32px);
+      font-weight: 500;
+      letter-spacing: 0;
       line-height: 1.15;
     }
     .deck {
       margin: 0;
-      max-width: 70ch;
+      max-width: 62ch;
+      color: var(--text-secondary);
+      font-size: 15px;
+      line-height: 22px;
+    }
+    .quick-links {
+      margin: 0 0 32px;
+      padding: 20px 20px 20px;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-panel);
+      background: var(--bg-panel);
+      box-shadow: none;
+    }
+    .quick-links-head {
+      display: grid;
+      gap: 8px;
+      margin: 0 0 16px;
+    }
+    .quick-links-head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 0;
+      line-height: 1.3;
+    }
+    .quick-links-deck {
+      margin: 0;
+      max-width: 68ch;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .quick-links-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .quick-link {
+      display: grid;
+      gap: 6px;
+      padding: 16px;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-card);
+      background: var(--bg-raised);
+      color: inherit;
+      text-decoration: none;
+      min-width: 0;
+      transition: border-color 140ms var(--ease), background 140ms var(--ease);
+    }
+    .quick-link:hover,
+    .quick-link:focus-visible {
+      border-color: color-mix(in srgb, var(--orange) 45%, var(--border));
+      background: var(--bg-raised);
+      outline: none;
+    }
+    .quick-link:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--orange) 50%, transparent);
+      outline-offset: 2px;
+    }
+    .quick-link-kicker {
+      margin: 0;
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 12px;
+      font-weight: 400;
+      font-family: var(--mono);
+      letter-spacing: 0;
+      text-transform: none;
+      line-height: 16px;
+    }
+    .quick-link-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+    .quick-link-copy {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .quick-link[data-kind="unstructured"],
+    .quick-link[data-kind="structured"] {
+      border-top: 1px solid var(--border-soft);
+    }
+    .quick-link[data-kind="unstructured"]:hover,
+    .quick-link[data-kind="structured"]:hover {
+      border-top-color: color-mix(in srgb, var(--orange) 45%, var(--border));
+    }
+    @media (max-width: 720px) {
+      .quick-links-grid { grid-template-columns: 1fr; }
     }
     .dash-section {
       margin: 0;
@@ -496,35 +595,35 @@ export function renderDashboardHtml(
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 1rem;
-      margin: 0 0 1rem;
-      padding: 0 0 0.95rem;
+      gap: 16px;
+      margin: 0 0 16px;
+      padding: 0 0 12px;
       border-bottom: 1px solid var(--border-soft);
     }
     .section-head .eyebrow {
-      margin-bottom: 0.35rem;
+      margin-bottom: 4px;
     }
     .section-head h2 {
-      margin: 0 0 0.4rem;
-      font-size: clamp(1.2rem, 2vw, 1.4rem);
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      line-height: 1.2;
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0;
+      line-height: 1.25;
     }
     .section-deck {
       margin: 0;
       max-width: 62ch;
-      color: var(--muted);
-      font-size: 0.9rem;
-      line-height: 1.45;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 20px;
     }
     .section-break {
       display: block;
       height: 0;
-      margin: 2.35rem 0 2.1rem;
+      margin: 40px 0 32px;
       border: 0;
-      border-top: 1px solid var(--border);
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+      border-top: 1px solid var(--border-soft);
+      box-shadow: none;
     }
     .entry-head {
       display: flex;
@@ -540,37 +639,49 @@ export function renderDashboardHtml(
     }
     h2 {
       margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
-      line-height: 1.25;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1.3;
     }
     .gloss { margin: 0; }
-    .pill {
-      display: inline-block;
-      padding: 0.2rem 0.55rem;
-      border-radius: 2px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      background: rgba(135, 149, 150, 0.18);
+    .pill,
+    .live-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0;
+      border-radius: 0;
+      font-size: 12px;
+      font-weight: 400;
+      font-family: var(--mono);
+      letter-spacing: 0;
+      text-transform: none;
+      line-height: 16px;
+      background: transparent;
       color: var(--muted);
-      border: 1px solid var(--border);
+      border: 0;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--orange);
+      flex-shrink: 0;
     }
     .hint {
-      margin: 0.55rem 0 0;
-      color: var(--muted);
-      font-size: 0.9rem;
+      margin: 8px 0 0;
+      color: var(--text-secondary);
+      font-size: 14px;
     }
     .panel h3 {
-      margin: 0 0 0.55rem;
-      padding-bottom: 0.4rem;
+      margin: 0 0 8px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--border-soft);
-      color: var(--muted);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
     }
     .colophon {
       display: flex;
@@ -592,16 +703,16 @@ export function renderDashboardHtml(
       margin-top: 0;
     }
     .query-section-head {
-      margin-bottom: 0.85rem;
-      border-bottom-color: rgba(63, 173, 39, 0.35);
+      margin-bottom: 16px;
+      border-bottom-color: var(--border-soft);
     }
     .query-workspace-shell {
       background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      border-top: 3px solid #3fad27;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-panel);
+      border-top: 1px solid var(--border-soft);
       overflow: hidden;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+      box-shadow: none;
     }
     .query-bench {
       display: flex;
@@ -631,40 +742,32 @@ export function renderDashboardHtml(
     }
     .query-cell .entry-head.compact h3 {
       margin: 0;
-      font-size: 0.98rem;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 500;
     }
     .kind-tag {
-      display: inline-block;
-      margin-left: 0.4rem;
-      padding: 0.08rem 0.4rem;
-      border-radius: 2px;
-      border: 1px solid var(--border);
-      background: rgba(135, 149, 150, 0.14);
+      display: inline;
+      margin-left: 8px;
+      padding: 0;
+      border-radius: 0;
+      border: 0;
+      background: transparent;
       color: var(--muted);
-      font-family: var(--sans);
-      font-size: 0.62rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      vertical-align: middle;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+      vertical-align: baseline;
     }
-    .kind-tag[data-kind-tag="unstructured"] {
-      border-color: rgba(63, 173, 39, 0.45);
-      background: rgba(63, 173, 39, 0.12);
-      color: #7ddea0;
-    }
-    .kind-tag[data-kind-tag="structured"] {
-      border-color: rgba(255, 153, 0, 0.4);
-      background: rgba(255, 153, 0, 0.12);
-      color: #ffb84d;
-    }
+    .kind-tag[data-kind-tag="unstructured"],
+    .kind-tag[data-kind-tag="structured"],
     .kind-tag[data-showcase-tag="rag"] {
-      border-color: rgba(63, 173, 39, 0.55);
-      background: rgba(63, 173, 39, 0.18);
-      color: #9aecc0;
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
     }
-    .rag-card { border-top-color: #3fad27; }
+    .rag-card { border-top-color: var(--border-soft); }
     .rag-panel { margin-top: 0; }
     .sql-schema-compact .sql-schema-list {
       max-height: 7.5rem;
@@ -687,32 +790,33 @@ export function renderDashboardHtml(
       word-break: break-all;
     }
     .database-section-head {
-      border-bottom-color: rgba(255, 184, 77, 0.35);
+      border-bottom-color: var(--border-soft);
     }
     .database-status {
       margin: 0;
       border: 1px solid var(--border-soft);
-      border-radius: 2px;
-      background: rgba(0, 0, 0, 0.12);
-      padding: 0.7rem 0.75rem 0.85rem;
+      border-radius: var(--radius-card);
+      background: var(--bg-raised);
+      padding: 16px;
       min-width: 0;
     }
     .database-status-dl {
-      margin: 0.5rem 0 0;
+      margin: 12px 0 0;
       display: grid;
-      gap: 0.5rem;
+      gap: 8px;
     }
     .database-status-dl div {
       display: grid;
       grid-template-columns: 4.5rem minmax(0, 1fr);
-      gap: 0.5rem;
+      gap: 8px;
       align-items: baseline;
     }
     .database-status-dl dt {
       margin: 0;
       color: var(--muted);
-      font-size: 0.72rem;
-      font-weight: 700;
+      font-size: 12px;
+      font-weight: 400;
+      font-family: var(--mono);
     }
     .database-status-dl dd {
       margin: 0;
@@ -730,13 +834,13 @@ export function renderDashboardHtml(
     .database-workspace-shell {
       display: grid;
       grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-      gap: 0.85rem;
-      padding: 0.85rem;
+      gap: 16px;
+      padding: 16px;
       background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      border-top: 3px solid var(--orange);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-panel);
+      border-top: 1px solid var(--border-soft);
+      box-shadow: none;
     }
     @media (max-width: 1100px) {
       .etl-workspace-shell,
@@ -747,15 +851,15 @@ export function renderDashboardHtml(
     .database-config {
       margin: 0;
       border: 1px solid var(--border-soft);
-      border-radius: 2px;
-      background: rgba(0, 0, 0, 0.12);
+      border-radius: var(--radius-card);
+      background: var(--bg-raised);
       padding: 0.7rem 0.75rem 0.85rem;
       min-width: 0;
     }
     .vector-connect-title {
-      margin: 0 0 0.35rem;
-      font-size: 0.95rem;
-      font-weight: 700;
+      margin: 0 0 8px;
+      font-size: 15px;
+      font-weight: 500;
     }
     .vector-connect-hint,
     .vector-field-note,
@@ -856,13 +960,13 @@ export function renderDashboardHtml(
     }
     .etl-ingest-document-list .etl-doc-label {
       display: block;
-      margin-bottom: 0.1rem;
+      margin-bottom: 4px;
       color: var(--muted);
-      font-family: inherit;
-      font-size: 0.64rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
     }
     .vector-grid {
       display: grid;
@@ -910,25 +1014,28 @@ export function renderDashboardHtml(
     #vector-connect-submit,
     #database-config-submit {
       margin: 0;
-      padding: 0.45rem 0.8rem;
+      padding: 8px 14px;
+      min-height: 36px;
       border: 1px solid var(--border);
-      border-radius: 2px;
+      border-radius: var(--radius-control);
       background: var(--bg-elevated);
       color: var(--text);
       font: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
     }
     #vector-disconnect.ghost {
       margin: 0;
-      padding: 0.45rem 0.8rem;
+      padding: 8px 14px;
+      min-height: 36px;
       border: 1px solid transparent;
-      border-radius: 2px;
+      border-radius: var(--radius-control);
       background: transparent;
       color: var(--muted);
       font: inherit;
-      font-size: 0.82rem;
+      font-size: 13px;
+      font-weight: 400;
       cursor: pointer;
     }
     .vector-connect-status,
@@ -956,12 +1063,12 @@ export function renderDashboardHtml(
     }
     .rag-label {
       display: block;
-      margin: 0 0 0.35rem;
-      color: var(--muted);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      margin: 0 0 6px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
     }
     .rag-row {
       display: grid;
@@ -1045,52 +1152,60 @@ export function renderDashboardHtml(
       display: block;
       width: 100%;
       margin: 0;
-      padding: 0.55rem 0.95rem;
-      border: 1px solid var(--orange-deep);
-      border-radius: 2px;
-      background: linear-gradient(180deg, var(--orange) 0%, var(--orange-deep) 100%);
-      color: #111;
+      padding: 10px 16px;
+      min-height: 36px;
+      border: 1px solid color-mix(in srgb, #ededed 14%, transparent);
+      border-radius: var(--radius-control);
+      background: #ededed;
+      color: #141415;
       font: inherit;
-      font-weight: 700;
+      font-weight: 500;
       cursor: pointer;
       box-sizing: border-box;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    #rag-ask-submit:hover {
+      background: #fff;
     }
     #rag-ask-submit:disabled {
       opacity: 0.55;
       cursor: wait;
     }
     .rag-results {
-      margin-top: 0.85rem;
-      padding: 0.7rem 0.75rem;
+      margin-top: 16px;
+      padding: 20px;
       border: 1px solid var(--border-soft);
-      border-radius: 2px;
-      background: var(--bg);
+      border-radius: var(--radius-card);
+      background: var(--bg-raised);
       white-space: pre-wrap;
       overflow-wrap: break-word;
-      font-size: 0.9rem;
+      font-size: 15px;
+      line-height: 1.5;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .rag-results[hidden] { display: none; }
-    .rag-results.is-error { border-left: 3px solid var(--danger); }
+    .rag-results.is-error { border-left: 2px solid var(--danger); }
     .rag-results .sources {
-      margin: 0.75rem 0 0;
-      padding-top: 0.65rem;
+      margin: 16px 0 0;
+      padding-top: 12px;
       border-top: 1px solid var(--border-soft);
-      color: var(--muted);
-      font-size: 0.82rem;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-family: var(--mono);
       white-space: normal;
     }
     .rag-results .sources ul {
-      margin: 0.35rem 0 0;
-      padding-left: 1.1rem;
+      margin: 8px 0 0;
+      padding-left: 18px;
     }
     .sql-card {
-      margin-top: 1rem;
+      margin-top: 16px;
       background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      border-top: 3px solid var(--orange);
-      padding: 1rem 1.1rem 1.15rem;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-card);
+      border-top: 1px solid var(--border-soft);
+      padding: 16px 20px;
+      box-shadow: none;
     }
     .query-workspace-shell .query-cell.sql-card {
       margin-top: 0;
@@ -1165,12 +1280,12 @@ export function renderDashboardHtml(
     }
     .sql-label {
       display: block;
-      margin: 0 0 0.35rem;
-      color: var(--muted);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      margin: 0 0 6px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
     }
     .sql-row {
       display: grid;
@@ -1194,14 +1309,19 @@ export function renderDashboardHtml(
     }
     #sql-ask-submit {
       margin: 0;
-      padding: 0.55rem 0.95rem;
-      border: 1px solid var(--orange-deep);
-      border-radius: 2px;
-      background: linear-gradient(180deg, var(--orange) 0%, var(--orange-deep) 100%);
-      color: #111;
+      padding: 10px 16px;
+      min-height: 36px;
+      border: 1px solid color-mix(in srgb, #ededed 14%, transparent);
+      border-radius: var(--radius-control);
+      background: #ededed;
+      color: #141415;
       font: inherit;
-      font-weight: 700;
+      font-weight: 500;
       cursor: pointer;
+      transition: background 140ms var(--ease);
+    }
+    #sql-ask-submit:hover {
+      background: #fff;
     }
     #sql-ask-submit:disabled {
       opacity: 0.55;
@@ -1219,32 +1339,34 @@ export function renderDashboardHtml(
     .sql-results[hidden] { display: none; }
     .sql-results.is-error { border-left: 3px solid var(--danger); white-space: pre-wrap; }
     .sql-used {
-      margin: 0 0 0.65rem;
-      padding-bottom: 0.55rem;
+      margin: 0 0 12px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--border-soft);
       font-family: var(--mono);
-      font-size: 0.8rem;
-      color: #ffb84d;
+      font-size: 12px;
+      color: var(--orange);
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
     .sql-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.82rem;
+      font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
     .sql-table th, .sql-table td {
       text-align: left;
-      padding: 0.35rem 0.45rem;
+      padding: 8px 8px;
       border-bottom: 1px solid var(--border-soft);
       vertical-align: top;
     }
     .sql-table th {
       color: var(--muted);
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: 12px;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      font-family: var(--mono);
     }
     .sql-answer {
       margin: 0.65rem 0 0;
@@ -1278,18 +1400,20 @@ export function renderDashboardHtml(
     }
     #raw-sql-submit {
       margin: 0;
-      padding: 0.55rem 0.95rem;
+      padding: 10px 16px;
+      min-height: 36px;
       border: 1px solid var(--border);
-      border-radius: 2px;
+      border-radius: var(--radius-control);
       background: var(--bg-elevated);
       color: var(--text);
       font: inherit;
-      font-weight: 700;
+      font-weight: 500;
       cursor: pointer;
+      transition: border-color 140ms var(--ease), color 140ms var(--ease);
     }
     #raw-sql-submit:hover {
-      border-color: var(--orange);
-      color: var(--orange);
+      border-color: color-mix(in srgb, var(--orange) 50%, var(--border));
+      color: var(--text);
     }
     #raw-sql-submit:disabled {
       opacity: 0.55;
@@ -1314,15 +1438,34 @@ export function renderDashboardHtml(
       <p class="account-meta">
         <span>Account <code>${escapeHtml(accountId)}</code></span>
         <span>Region <code>${escapeHtml(region)}</code></span>
-        <span>Console · data workspaces</span>
+        <span>Local console</span>
       </p>
     </div>
     <header class="page-header">
       <p class="eyebrow">Data dashboard</p>
       <h1>${escapeHtml(workspace.name)}</h1>
-      <p class="deck">${escapeHtml(businessLabel(workspace.businessType))}. Check your connections and ask questions about your records and tables. This dashboard runs locally.</p>
+      <p class="deck">${escapeHtml(businessLabel(workspace.businessType))}. Connect sources, then ask over documents and tables with retrieval-augmented generation on this machine.</p>
     </header>
-    <section class="dash-section etl-section" data-section="etl" aria-label="ETL loading workspace">
+    <nav class="quick-links" data-row="quick-links" aria-label="RAG showcase quick links">
+      <div class="quick-links-head">
+        <p class="eyebrow">RAG showcase</p>
+        <h2>Ask with retrieval across data formats</h2>
+        <p class="quick-links-deck">Same console for free-form documents and for tables. Unstructured paths use a vector index; structured paths use schema and SQL.</p>
+      </div>
+      <div class="quick-links-grid">
+        <a class="quick-link" data-kind="unstructured" href="#rag-unstructured" data-quick-link="unstructured">
+          <p class="quick-link-kicker">Unstructured</p>
+          <p class="quick-link-title">Documents and Notion-style corpus</p>
+          <p class="quick-link-copy">Ingest into a vector store, then Ask documents with citations.</p>
+        </a>
+        <a class="quick-link" data-kind="structured" href="#rag-structured" data-quick-link="structured">
+          <p class="quick-link-kicker">Structured</p>
+          <p class="quick-link-title">Databases and Airtable-style tables</p>
+          <p class="quick-link-copy">Connect a source, then Ask database or run SELECT.</p>
+        </a>
+      </div>
+    </nav>
+    <section id="rag-unstructured" class="dash-section etl-section" data-section="etl" aria-label="ETL loading workspace">
       ${etlSectionHead}
       <div class="etl-workspace-shell" data-row="etl-workspace">
         ${etlIngestCard}
@@ -1330,7 +1473,7 @@ export function renderDashboardHtml(
       </div>
     </section>
     <hr class="section-break" data-section-break="etl-database" aria-hidden="true" />
-    <section class="dash-section database-section" data-section="database" aria-label="Database configuration workspace">
+    <section id="rag-structured" class="dash-section database-section" data-section="database" aria-label="Database configuration workspace">
       ${databaseSectionHead}
       <div class="database-workspace-shell" data-row="database-workspace">
         ${databaseConnectCard}
