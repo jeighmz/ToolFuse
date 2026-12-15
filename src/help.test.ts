@@ -52,7 +52,8 @@ test("renderHelp covers every major command and RAG source flags", () => {
 test("renderHelp frames Ask documents as the retained RAG showcase on the query workspace", () => {
   const text = renderHelp();
   assert.match(text, /Ask documents \(RAG\) is the retained showcase/);
-  assert.match(text, /query workspace → Ask documents/);
+  assert.match(text, /quick links frame RAG/);
+  assert.match(text, /query workspace → Ask\s+documents or Ask database/);
   assert.match(text, /ETL loading \(connect a vector store/);
   assert.match(text, /Ask documents is ToolFuse's retained showcase/);
   assert.match(text, /Same capability as query workspace → Ask documents/);

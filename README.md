@@ -64,7 +64,7 @@ Run `tfai dashboard` from the folder where you saved your plan. If you see `No p
 
 ToolFuse prints a status summary and opens a local page in your browser. If the browser doesn't open, copy the `http://127.0.0.1:…` URL from the terminal. Keep the terminal running for live lookups and press **Ctrl+C** to stop the server. The saved copy at `.tfai/dashboard.html` is a snapshot, not a public website.
 
-Use **ETL loading** to connect a vector store and ingest documents, **Database configuration** to save a structured source, then **Ask documents and tables** in the query workspace for RAG and SQL asks.
+The top of the dashboard has **RAG showcase** quick links: unstructured (documents / Notion-style corpus → ETL and Ask documents) and structured (databases / Airtable-style tables → database config and Ask database). Use **ETL loading** to connect a vector store and ingest documents, **Database configuration** to save a structured source, then **Ask documents and tables** in the query workspace.
 
 ### Connect Gmail
 

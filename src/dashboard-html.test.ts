@@ -99,6 +99,35 @@ test("dashboard RAG section shows ask input without a SQLite path", () => {
   assert.match(html, /id="raw-sql-db-path"/);
 });
 
+test("dashboard opens with RAG showcase quick links for unstructured and structured paths", () => {
+  const html = renderDashboardHtml(workspace, catalog);
+  const headerAt = html.indexOf('class="page-header"');
+  const linksAt = html.indexOf('data-row="quick-links"');
+  const etlAt = html.indexOf('data-section="etl"');
+  assert.ok(headerAt > 0, "page header is present");
+  assert.ok(linksAt > headerAt, "quick links sit under the page header");
+  assert.ok(etlAt > linksAt, "workspaces follow the quick links");
+
+  const linksSlice = html.slice(linksAt, etlAt);
+  assert.match(linksSlice, /aria-label="RAG showcase quick links"/);
+  assert.match(linksSlice, /RAG showcase/);
+  assert.match(linksSlice, /Ask with retrieval across data formats/);
+  assert.match(linksSlice, /free-form documents and for tables/);
+  assert.match(linksSlice, /data-quick-link="unstructured"/);
+  assert.match(linksSlice, /data-quick-link="structured"/);
+  assert.match(linksSlice, /href="#rag-unstructured"/);
+  assert.match(linksSlice, /href="#rag-structured"/);
+  assert.match(linksSlice, /Documents and Notion-style corpus/);
+  assert.match(linksSlice, /Databases and Airtable-style tables/);
+  assert.match(linksSlice, /Ask documents/);
+  assert.match(linksSlice, /Ask database/);
+  assert.match(html, /class="live-dot"/);
+
+  assert.match(html, /id="rag-unstructured"/);
+  assert.match(html, /id="rag-structured"/);
+  assert.ok(html.indexOf('id="rag-unstructured"') < html.indexOf('id="rag-structured"'));
+});
+
 /**
  * Track 3 regression lock: RAG / Ask documents is the retained showcase.
  * Other cleanup tracks may strip agents/inbox/payments — they must not remove
@@ -107,11 +136,13 @@ test("dashboard RAG section shows ask input without a SQLite path", () => {
 test("dashboard retains RAG showcase surfaces: ETL ingest, vector connect, and query Ask documents", () => {
   const html = renderDashboardHtml(workspace, catalog);
 
+  const linksAt = html.indexOf('data-row="quick-links"');
   const etlAt = html.indexOf('data-section="etl"');
   const databaseAt = html.indexOf('data-section="database"');
   const queryAt = html.indexOf('data-section="query"');
   const footerAt = html.indexOf('<footer class="colophon">');
-  assert.ok(etlAt > 0, "ETL loading workspace must remain");
+  assert.ok(linksAt > 0, "RAG showcase quick links must remain");
+  assert.ok(etlAt > linksAt, "ETL loading workspace follows quick links");
   assert.ok(databaseAt > etlAt, "database configuration follows ETL");
   assert.ok(queryAt > databaseAt, "query workspace follows database configuration");
   assert.ok(footerAt > queryAt, "footer stays after query workspace");
