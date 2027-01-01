@@ -44,6 +44,23 @@ test("json objects serialize fields and skip id-like keys in prose", () => {
   assert.doesNotMatch(preview.chunks.map((c) => c.embedText).join("\n"), /patient_id: 123/);
 });
 
+test("JSON with only excluded fields never falls back to embedding the raw document", async () => {
+  const file = {
+    fileName: "ids.json",
+    bytes: Buffer.from(JSON.stringify([{ id: 91 }, { metadata: { patient_id: "example-id" } }])),
+  };
+  const preview = previewParsedDocument(parseDocumentBytes(file.fileName, file.bytes));
+  assert.equal(preview.currentText, "");
+  assert.deepEqual(preview.chunks, []);
+  await assert.rejects(buildIngestPreview({ files: [file] }), /no usable text/i);
+
+  const mixed = await buildIngestPreview({
+    files: [file, { fileName: "notes.txt", bytes: Buffer.from("Returns accepted.") }],
+  });
+  assert.equal(mixed.totalChunks, 1);
+  assert.equal(mixed.documents[1]?.chunks[0]?.embedText, "Returns accepted.");
+});
+
 test("html strips nav chrome when raw bytes are provided", () => {
   const html = `<html><nav>Home About Login</nav><article><h1>Heart Disease</h1><h2>Symptoms</h2><p>Chest pain and fatigue.</p></article><footer>Copyright</footer></html>`;
   const bytes = Buffer.from(html, "utf8");
