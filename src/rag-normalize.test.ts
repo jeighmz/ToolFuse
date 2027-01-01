@@ -22,6 +22,15 @@ Metformin is first-line therapy for many adults.
   assert.ok(chunks.some((chunk) => (chunk.embedText ?? "").includes("Diabetes") && (chunk.embedText ?? "").includes("Metformin")));
 });
 
+test("CSV keeps quoted newlines, commas and escaped quotes in a single record", () => {
+  const csv = 'item,notes,price\r\nBoots,"Blue, ""wide""\r\nsize 10",79\r\n\r\nSocks,Red,9';
+  const preview = previewParsedDocument(parseDocumentBytes("stock.csv", Buffer.from(csv)));
+  assert.deepEqual(preview.chunks.map((chunk) => chunk.embedText), [
+    'item: Boots. notes: Blue, "wide"\nsize 10. price: 79.',
+    "item: Socks. notes: Red. price: 9.",
+  ]);
+});
+
 test("csv rows become record chunks", () => {
   const csv = `patient_id,clinic,diagnosis\n123,NYC,ACL Tear\n124,Brooklyn,Back Pain\n`;
   const parsed = parseDocumentBytes("patients.csv", Buffer.from(csv, "utf8"));
