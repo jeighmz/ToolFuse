@@ -92,6 +92,21 @@ test("pdf markdown becomes section chunks with page and word metadata", () => {
   assert.match(responsibilities?.embedText ?? "", /Section: Safety Footwear Policy > Responsibilities/);
 });
 
+test("PDF chunks stay within the word limit even when a sentence or overlap is too long", () => {
+  const sentence = (label: string, count: number) => label + " word".repeat(count - 1) + ".";
+  for (const text of [
+    sentence("Intro", 3) + " " + sentence("Long", 650) + " End.",
+    sentence("First", 250) + " " + sentence("Second", 220),
+    sentence("Short", 150) + " " + sentence("Second", 280),
+  ]) {
+    const chunks = chunkBySentences(text);
+    assert.ok(chunks.every((chunk) => chunk.split(" ").length <= 400));
+    assert.equal(chunks.join(" "), text);
+  }
+  const sentences = "One two. Three four. Five six. Seven eight.";
+  assert.equal(chunkBySentences(sentences, 4, 5, 0).join(" "), sentences);
+});
+
 test("sentence chunker overlaps one sentence and keeps short sections whole", () => {
   const short = "Employees shall wear approved shoes. Managers shall verify the purchase.";
   assert.deepEqual(chunkBySentences(short, 300, 400, 1), [short]);
