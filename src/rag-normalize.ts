@@ -265,14 +265,13 @@ function serializeJsonValue(value: unknown, path: string[] = []): DocElement[] {
 }
 
 function parseJsonElements(text: string): DocElement[] {
+  let data: unknown;
   try {
-    const data = JSON.parse(text) as unknown;
-    const elements = serializeJsonValue(data);
-    if (elements.length > 0) return elements;
+    data = JSON.parse(text);
   } catch {
-    // fall through to plain text
+    return parsePlainElements(text);
   }
-  return parsePlainElements(text);
+  return serializeJsonValue(data);
 }
 
 /** PDF markdown includes `<!-- page:N -->` markers from the layout parser. */
@@ -381,7 +380,8 @@ export function normalizeParsedDocument(doc: ParsedDocument, rawBytes?: Buffer):
     elements = parsePlainElements(doc.text);
   }
 
-  if (elements.length === 0 && doc.text.trim()) {
+  // An empty JSON result can mean every field was deliberately excluded.
+  if (format !== "json" && elements.length === 0 && doc.text.trim()) {
     elements = [{ kind: "paragraph", text: doc.text.trim() }];
   }
 
@@ -389,7 +389,7 @@ export function normalizeParsedDocument(doc: ParsedDocument, rawBytes?: Buffer):
   const extractedText =
     format === "pdf"
       ? pdfStructureView(elements) || doc.text.trim()
-      : elementsToExtractedText(elements) || doc.text.trim();
+      : elementsToExtractedText(elements);
 
   return {
     source: doc.source,
