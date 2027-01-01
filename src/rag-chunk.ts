@@ -218,25 +218,33 @@ export function chunkBySentences(
   if (wordCount(trimmed) <= maxWords) return [trimmed];
 
   const sentences = trimmed.split(/(?<=[.!?])\s+(?=[A-Z(“"])/).map((sentence) => sentence.trim()).filter(Boolean);
-  if (sentences.length <= 1) return wordWindows(trimmed, targetWords);
-
+  const target = Math.max(1, Math.min(targetWords, maxWords));
   const chunks: string[] = [];
   let buf: string[] = [];
-  const count = () => wordCount(buf.join(" "));
+  let count = 0;
   for (const sentence of sentences) {
-    if (buf.length > 0 && count() >= targetWords * 0.6 && count() + wordCount(sentence) > targetWords) {
+    const words = wordCount(sentence);
+    if (words > maxWords) {
+      if (buf.length) chunks.push(buf.join(" "));
+      for (const part of wordWindows(sentence, target)) chunks.push(part);
+      buf = [];
+      count = 0;
+      continue;
+    }
+
+    const nearTarget = count >= target * 0.6 && count + words > target;
+    if (count + words > maxWords || nearTarget) {
       chunks.push(buf.join(" "));
-      buf = buf.slice(-overlapSentences);
+      buf = overlapSentences > 0 ? buf.slice(-overlapSentences) : [];
+      count = wordCount(buf.join(" "));
+      // Retain only whole sentences that fit alongside the new sentence.
+      while (count + words > maxWords) count -= wordCount(buf.shift()!);
     }
     buf.push(sentence);
+    count += words;
   }
-  if (buf.length > 0) {
-    const tail = buf.join(" ");
-    const previous = chunks[chunks.length - 1];
-    if (previous === tail) return chunks;
-    chunks.push(tail);
-  }
-  return chunks.filter((chunk) => chunk.trim().length > 0);
+  if (buf.length) chunks.push(buf.join(" "));
+  return chunks;
 }
 
 function wordWindows(text: string, targetWords: number): string[] {
