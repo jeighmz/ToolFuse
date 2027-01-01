@@ -17,6 +17,15 @@ export function extensionOf(name: string): string {
   return base.slice(dot).toLowerCase();
 }
 
+function textFormat(ext: string, contentType: string): string {
+  if (TEXT_EXTENSIONS.has(ext)) return ext.slice(1);
+  const mediaType = contentType.split(";", 1)[0]!.trim();
+  if (mediaType.endsWith("/json") || mediaType.endsWith("+json")) return "json";
+  if (mediaType === "text/csv") return "csv";
+  if (mediaType === "text/markdown" || mediaType === "text/x-markdown") return "md";
+  return "text";
+}
+
 /** Strip simple HTML to readable text. */
 export function htmlToText(html: string): string {
   return html
@@ -178,7 +187,7 @@ export function parseDocumentBytes(
     }
     text = text.replace(/^\uFEFF/, "").trim();
     if (!text) throw new UserError(`No usable text found in ${name}.`);
-    return { source, text, format: ext.replace(".", "") || "text" };
+    return { source, text, format: textFormat(ext, contentType) };
   }
 
   // Sniff PDF magic if extension missing

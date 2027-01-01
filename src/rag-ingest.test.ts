@@ -122,6 +122,22 @@ test("fetchDocumentFromUrl parses fetched markdown", async () => {
   assert.equal(doc.format, "md");
 });
 
+test("URLs without a known extension use their media type for structured ingestion", async () => {
+  for (const [type, format] of [
+    ["application/json; charset=utf-8", "json"],
+    ["application/vnd.api+json", "json"],
+    ["text/csv", "csv"],
+    ["text/markdown", "md"],
+  ] as const) {
+    const doc = await fetchDocumentFromUrl("https://example.com/export?version=2", async () =>
+      new Response("content", { headers: { "content-type": type } }),
+    );
+    assert.equal(doc.format, format);
+  }
+  assert.equal(parseDocumentBytes("export.php", Buffer.from("{}"), { contentType: "application/json" }).format, "json");
+  assert.equal(parseDocumentBytes("data.csv", Buffer.from("a,b"), { contentType: "text/plain" }).format, "csv");
+});
+
 test("fetchDocumentFromUrl fails clearly on bad status", async () => {
   const fetchImpl: typeof fetch = async () => new Response("missing", { status: 404 });
   await assert.rejects(
