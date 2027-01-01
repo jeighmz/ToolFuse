@@ -89,6 +89,24 @@ test("extractPdfText joins kerning into words and emits markdown", () => {
   assert.match(text, /Department of Transportation requires safety footwear/);
 });
 
+test("extractPdfText recognizes PDF whitespace and hex strings before text operators", () => {
+  for (const operator of [
+    "(Return policy)\nTj",
+    "[(Return policy)]\t TJ",
+    "<52657475726e20706f6c696379> Tj",
+    "(Return policy) '",
+    '0 0 (Return policy) "',
+  ]) {
+    const compressed = deflateSync(Buffer.from(`BT /F1 12 Tf ${operator} ET`));
+    const pdf = Buffer.concat([
+      Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Length ${compressed.length} /Filter /FlateDecode >>\nstream\n`),
+      compressed,
+      Buffer.from("\nendstream\nendobj\n%%EOF\n"),
+    ]);
+    assert.match(extractPdfText(pdf), /Return policy/);
+  }
+});
+
 test("extractPdfText inflates FlateDecode streams before scanning", () => {
   const content = Buffer.from("BT /F1 12 Tf (Return window is 30 days) Tj ET\n", "latin1");
   const compressed = deflateSync(content);

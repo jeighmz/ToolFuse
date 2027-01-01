@@ -126,8 +126,8 @@ function pdfTextSources(buffer: Buffer): string[] {
         const data = buffer.subarray(candidate.start, candidate.end);
         if (!data.length) continue;
         try {
-          const inflated = inflateSync(data);
-          if (hasPdfShowOperators(inflated)) decodedText.push(inflated.toString("latin1"));
+          const inflated = inflateSync(data).toString("latin1");
+          if (hasPdfShowOperators(inflated)) decodedText.push(inflated);
           break;
         } catch {
           // Try the endstream slice when /Length pointed at the wrong bytes.
@@ -136,19 +136,15 @@ function pdfTextSources(buffer: Buffer): string[] {
       continue;
     }
 
-    const rawPayload = blank ? buffer.subarray(blank.start, blank.end) : Buffer.alloc(0);
-    if (hasPdfShowOperators(rawPayload)) decodedText.push(rawPayload.toString("latin1"));
+    const rawPayload = blank ? buffer.toString("latin1", blank.start, blank.end) : "";
+    if (hasPdfShowOperators(rawPayload)) decodedText.push(rawPayload);
   }
   return [masked.toString("latin1"), ...decodedText];
 }
 
-function hasPdfShowOperators(buffer: Buffer): boolean {
-  return (
-    buffer.includes(Buffer.from(")Tj")) ||
-    buffer.includes(Buffer.from(") Tj")) ||
-    buffer.includes(Buffer.from("]TJ")) ||
-    buffer.includes(Buffer.from("] TJ"))
-  );
+function hasPdfShowOperators(content: string): boolean {
+  // Literal strings, hex strings and arrays can be separated from the operator by PDF whitespace.
+  return /[)>\]][\0\t\n\f\r ]*(?:Tj|TJ|'|")/.test(content);
 }
 
 export function parseDocumentBytes(
