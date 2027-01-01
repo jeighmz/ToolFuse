@@ -178,12 +178,16 @@ function parseHtmlElements(html: string): DocElement[] {
 }
 
 function parseCsvElements(text: string): DocElement[] {
-  const lines = text.replace(/\r\n/g, "\n").trim().split("\n").filter((line) => line.trim());
-  if (lines.length === 0) return [];
-  const headers = splitCsvLine(lines[0]!);
+  const rows = splitCsvRows(text.replace(/\r\n?/g, "\n").trim());
+  let headers: string[] | undefined;
   const elements: DocElement[] = [];
-  for (let i = 1; i < lines.length; i += 1) {
-    const values = splitCsvLine(lines[i]!);
+  let hasDataRows = false;
+  for (const values of rows) {
+    if (!headers) {
+      headers = values;
+      continue;
+    }
+    hasDataRows = true;
     const parts: string[] = [];
     for (let c = 0; c < headers.length; c += 1) {
       const key = headers[c]?.trim() || `column_${c + 1}`;
@@ -195,20 +199,20 @@ function parseCsvElements(text: string): DocElement[] {
       elements.push({ kind: "record", text: parts.join(". ") + "." });
     }
   }
-  if (elements.length === 0 && lines.length === 1) {
-    elements.push({ kind: "paragraph", text: lines[0]! });
+  if (headers && !hasDataRows) {
+    elements.push({ kind: "paragraph", text: text.trim() });
   }
   return elements;
 }
 
-function splitCsvLine(line: string): string[] {
-  const out: string[] = [];
+function* splitCsvRows(text: string): Generator<string[]> {
+  let row: string[] = [];
   let cur = "";
   let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i]!;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
+      if (inQuotes && text[i + 1] === '"') {
         cur += '"';
         i += 1;
       } else {
@@ -216,15 +220,19 @@ function splitCsvLine(line: string): string[] {
       }
       continue;
     }
-    if (ch === "," && !inQuotes) {
-      out.push(cur);
+    if (!inQuotes && (ch === "," || ch === "\n")) {
+      row.push(cur);
       cur = "";
+      if (ch === "\n") {
+        if (row.length > 1 || row[0]?.trim()) yield row;
+        row = [];
+      }
       continue;
     }
     cur += ch;
   }
-  out.push(cur);
-  return out;
+  row.push(cur);
+  if (row.length > 1 || row[0]?.trim()) yield row;
 }
 
 const ID_LIKE = /^(id|uuid|guid|tenant_id|clinic_id|patient_id|_id|created_at|updated_at|timestamp)$/i;
